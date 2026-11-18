@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic.v1 import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
     ENVIRONMENT: str = "development"
     API_V1_PREFIX: str = "/api/v1"
+    database_url: str = Field(validation_alias="DATABASE_URL")
 
     model_config = SettingsConfigDict(
         env_file=".env",
