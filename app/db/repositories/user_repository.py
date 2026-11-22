@@ -72,3 +72,14 @@ class UserRepository:
 
         self.db.add(assignment)
         self.db.flush()
+
+    def list_users(
+        self,
+        limit: int = 50,
+        offset: int = 0,
+    ) -> list[User]:
+        """Retrieve users with pagination."""
+
+        statement = select(User).order_by(User.email).offset(offset).limit(limit)
+
+        return list(self.db.scalars(statement).all())

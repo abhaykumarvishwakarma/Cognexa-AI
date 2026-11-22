@@ -1,18 +1,17 @@
 from uuid import uuid4
+
+from fastapi.testclient import TestClient
 from sqlalchemy import delete
 
 from app.db.models.user import User
 from app.db.session import SessionLocal
-
-from fastapi.testclient import TestClient
-
 from app.main import app
 
 
 def test_complete_authentication_flow() -> None:
     email = f"{uuid4().hex}@example.com"
     password = "SecurePassword@123"
-  
+
     try:
         with TestClient(app) as client:
             # 1. Register
