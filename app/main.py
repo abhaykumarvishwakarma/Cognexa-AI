@@ -1,3 +1,4 @@
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -8,18 +9,13 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import get_logger, setup_logging
 from app.core.middleware import RequestLoggingMiddleware
 
-
 setup_logging()
 logger = get_logger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    logger.info("Starting Cognexa AI")
-
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     yield
-
-    logger.info("Shutting down Cognexa AI")
 
 
 app = FastAPI(

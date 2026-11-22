@@ -2,14 +2,13 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from app.core.logging import get_logger
-
-logger = get_logger(__name__)
-
 from app.core.exceptions import (
     ApplicationException,
     register_exception_handlers,
 )
+from app.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 # Create an isolated application for testing
 test_app = FastAPI()
@@ -18,7 +17,7 @@ register_exception_handlers(test_app)
 
 
 @test_app.get("/test-error")
-async def raise_application_error():
+async def raise_application_error() -> None:
     raise ApplicationException(
         message="Test resource not found",
         status_code=404,
@@ -27,7 +26,7 @@ async def raise_application_error():
 
 
 @pytest.mark.anyio
-async def test_application_exception_handler():
+async def test_application_exception_handler() -> None:
     transport = ASGITransport(
         app=test_app,
         raise_app_exceptions=False,
@@ -43,7 +42,7 @@ async def test_application_exception_handler():
 
     data = response.json()
 
-    assert data["success"] == False
+    assert not data["success"]
 
     assert data["error"]["code"] == "RESOURCE_NOT_FOUND"
     assert data["error"]["message"] == "Test resource not found"

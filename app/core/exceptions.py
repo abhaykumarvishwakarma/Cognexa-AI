@@ -37,27 +37,25 @@ def register_exception_handlers(app: FastAPI) -> None:
     """
 
     @app.exception_handler(ApplicationException)
-    async def application_exception_handler(request: Request, exc: ApplicationException):
+    async def application_exception_handler(
+        request: Request, exc: ApplicationException
+    ) -> JSONResponse:
         logger.warning(
-            "Application exception", 
+            "Application exception",
             extra={
                 "error_code": exc.error_code,
                 "path": request.url.path,
-            }
+            },
         )
         return JSONResponse(
             status_code=exc.status_code,
-            content={
-                "success": False,
-                "error": {
-                    "code": exc.error_code,
-                    "message": exc.message
-                }
-            },
+            content={"success": False, "error": {"code": exc.error_code, "message": exc.message}},
         )
 
     @app.exception_handler(RequestValidationError)
-    async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    async def validation_exception_handler(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
         return JSONResponse(
             status_code=422,
             content={
@@ -71,7 +69,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(StarletteHTTPException)
-    async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
             content={
@@ -85,7 +83,7 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def unexpected_exception_handler(request: Request, exc: Exception):
+    async def unexpected_exception_handler(request: Request, exc: Exception) -> JSONResponse:
         logger.exception(
             "Unexpected application error",
             extra={"path": request.url.path},

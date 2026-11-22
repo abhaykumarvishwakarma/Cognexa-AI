@@ -4,8 +4,8 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.core.config import settings
+from app.db import models  # noqa: F401
 from app.db.base import Base
-from app.db import models
 
 config = context.config
 
@@ -18,6 +18,7 @@ config.set_main_option(
 )
 
 target_metadata = Base.metadata
+
 
 def run_migrations_offline() -> None:
     """Run migrations without connecting to the database."""
@@ -34,6 +35,7 @@ def run_migrations_offline() -> None:
 
     with context.begin_transaction():
         context.run_migrations()
+
 
 def run_migrations_online() -> None:
     """Run migrations using a live database connection."""
@@ -53,6 +55,7 @@ def run_migrations_online() -> None:
 
         with context.begin_transaction():
             context.run_migrations()
+
 
 if context.is_offline_mode():
     run_migrations_offline()

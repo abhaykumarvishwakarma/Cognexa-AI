@@ -2,8 +2,8 @@ import time
 import uuid
 
 from fastapi import Request
-from starlette.responses import Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.responses import Response
 
 from app.core.logging import get_logger
 
@@ -50,4 +50,3 @@ class RequestLoggingMiddleware(BaseHTTPMiddleware):
                 },
             )
             raise
-

@@ -12,4 +12,3 @@ async def health_check() -> dict[str, str]:
         "status": "healthy",
         "application": "Cognexa AI",
     }
-

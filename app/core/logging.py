@@ -5,9 +5,7 @@ from pythonjsonlogger.json import JsonFormatter
 
 
 def setup_logging() -> None:
-    formatter = JsonFormatter(
-        "%(asctime)s %(levelname)s %(name)s %(message)s"
-    )
+    formatter = JsonFormatter("%(asctime)s %(levelname)s %(name)s %(message)s")
 
     handler = logging.StreamHandler()
     handler.setFormatter(formatter)
