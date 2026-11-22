@@ -1,10 +1,12 @@
+from datetime import UTC, datetime
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import hash_password
+from app.core.security import hash_password, verify_password
 from app.db.models.user import User
 from app.db.repositories.user_repository import UserRepository
-from app.modules.auth.schemas import UserRegisterRequest
+from app.modules.auth.schemas import UserLoginRequest, UserRegisterRequest
 
 
 class EmailAlreadyRegisteredError(Exception):
@@ -13,6 +15,10 @@ class EmailAlreadyRegisteredError(Exception):
 
 class DefaultRoleNotConfiguredError(Exception):
     """Raised when the default employee role is missing."""
+
+
+class InvalidCredentialsError(Exception):
+    """Raised when login credentials are invalid."""
 
 
 def _is_email_unique_violation(error: IntegrityError) -> bool:
@@ -75,3 +81,29 @@ class AuthService:
         except Exception:
             self.db.rollback()
             raise
+
+    def login_user(self, request: UserLoginRequest) -> User:
+        """Authenticate a user and update their last login timestamp."""
+
+        user = self.user_repository.get_by_email(str(request.email))
+
+        if (
+            user is None
+            or not verify_password(
+                request.password.get_secret_value(),
+                user.hashed_password,
+            )
+            or not user.is_active
+        ):
+            raise InvalidCredentialsError("Invalid email or password.")
+
+        user.last_login_at = datetime.now(UTC)
+
+        try:
+            self.db.commit()
+            self.db.refresh(user)
+        except Exception:
+            self.db.rollback()
+            raise
+
+        return user

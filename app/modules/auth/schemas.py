@@ -28,3 +28,10 @@ class UserResponse(BaseModel):
     full_name: str
     is_active: bool
     is_verified: bool
+
+
+class TokenResponse(BaseModel):
+    """Response containing an access token."""
+
+    access_token: str
+    token_type: str = "bearer"
