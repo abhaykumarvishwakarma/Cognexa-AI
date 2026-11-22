@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token
 from app.db.dependencies import get_db
+from app.db.models.user import User
+from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.schemas import (
     TokenResponse,
     UserLoginRequest,
@@ -58,3 +60,12 @@ def login_user(
     return TokenResponse(
         access_token=create_access_token(user.id),
     )
+
+
+@router.get("/me", response_model=UserResponse)
+def get_authenticated_user(
+    current_user: User = Depends(get_current_user),
+) -> UserResponse:
+    """Return the currently authenticated user."""
+
+    return UserResponse.model_validate(current_user)
