@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "boto3>=1.44.9",
     "email-validator>=2.4.0",
     "fastapi>=0.163.1",
     "pg8000>=1.31.6",
@@ -22,9 +23,11 @@ dependencies = [
 dev = [
     "httpx>=0.28.1",
     "mypy>=2.4.1",
+    "mypy-boto3-s3>=1.44.6",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
+    "types-boto3>=1.44.9",
 ]
 
 

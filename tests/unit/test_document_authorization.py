@@ -42,6 +42,7 @@ def create_document(uploaded_by: UUID | None = None) -> Document:
     document = MagicMock(spec=Document)
     document.id = uuid4()
     document.uploaded_by = uploaded_by or uuid4()
+    document.deletion_requested_at = None
     return document
 
 
@@ -149,3 +150,23 @@ def test_missing_document_raises_not_found_error() -> None:
 
     with pytest.raises(DocumentNotFoundError):
         service.require_read(user, uuid4())
+
+
+def test_user_cannot_read_document_pending_deletion() -> None:
+    user = create_user()
+    document = create_document(uploaded_by=user.id)
+    document.deletion_requested_at = MagicMock()
+
+    service, _ = create_service(document=document)
+
+    assert service.can_read(user, document) is False
+
+
+def test_admin_cannot_manage_document_pending_deletion() -> None:
+    user = create_user(None, "admin")
+    document = create_document()
+    document.deletion_requested_at = MagicMock()
+
+    service, _ = create_service(document=document)
+
+    assert service.can_manage(user, document) is False

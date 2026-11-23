@@ -218,11 +218,14 @@ def test_uploader_access_cannot_be_revoked() -> None:
         db.commit.assert_not_called()
 
 
-def test_delete_document_commits_transaction() -> None:
+def test_delete_document_requests_deletion() -> None:
     user = create_user()
     document = create_document(uploaded_by=user.id)
 
-    with patch("app.modules.document_management.service.DocumentRepository"):
+    with patch(
+        "app.modules.document_management.service.DocumentRepository"
+    ) as repository_class:
+        repository = repository_class.return_value
         db = MagicMock()
         service = DocumentService(db)
 
@@ -233,5 +236,6 @@ def test_delete_document_commits_transaction() -> None:
         ):
             service.delete_document(document.id, user)
 
-        db.delete.assert_called_once_with(document)
+        repository.request_deletion.assert_called_once_with(document.id)
         db.commit.assert_called_once()
+        db.delete.assert_not_called()

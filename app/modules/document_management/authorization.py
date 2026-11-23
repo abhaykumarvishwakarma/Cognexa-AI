@@ -41,6 +41,8 @@ class DocumentAuthorizationService:
 
     def can_read(self, user: User, document: Document) -> bool:
         """Check whether a user can read a document."""
+        if document.deletion_requested_at is not None:
+            return False
         if self._is_admin(user) or document.uploaded_by == user.id:
             return True
 
@@ -53,6 +55,8 @@ class DocumentAuthorizationService:
 
     def can_manage(self, user: User, document: Document) -> bool:
         """Check whether a user can manage a document."""
+        if document.deletion_requested_at is not None:
+            return False
         if self._is_admin(user) or document.uploaded_by == user.id:
             return True
 

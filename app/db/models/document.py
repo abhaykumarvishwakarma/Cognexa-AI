@@ -5,13 +5,15 @@ from enum import StrEnum
 from sqlalchemy import (
     BigInteger,
     DateTime,
-    Enum as SQLEnum,
     ForeignKey,
     Index,
     String,
     Text,
     UniqueConstraint,
     func,
+)
+from sqlalchemy import (
+    Enum as SQLEnum,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -88,6 +90,11 @@ class Document(Base, TimestampMixin):
         nullable=False,
         default=DocumentStatus.UPLOADED,
         server_default=DocumentStatus.UPLOADED.value,
+    )
+
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
     )
 
     uploaded_by: Mapped[uuid.UUID] = mapped_column(

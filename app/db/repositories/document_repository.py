@@ -55,9 +55,12 @@ class DocumentRepository:
                 ),
             )
             .where(
-                or_(
-                    Document.uploaded_by == user_id,
-                    DocumentPermission.user_id == user_id,
+                and_(
+                    Document.deletion_requested_at.is_(None),
+                    or_(
+                        Document.uploaded_by == user_id,
+                        DocumentPermission.user_id == user_id,
+                    ),
                 )
             )
             .order_by(Document.created_at.desc())
@@ -73,7 +76,11 @@ class DocumentRepository:
     ) -> list[Document]:
         """List all documents. Authorization must be checked by the caller."""
         statement = (
-            select(Document).order_by(Document.created_at.desc()).limit(limit).offset(offset)
+            select(Document)
+            .where(Document.deletion_requested_at.is_(None))
+            .order_by(Document.created_at.desc())
+            .limit(limit)
+            .offset(offset)
         )
         return list(self.db.scalars(statement).all())
 
@@ -118,3 +125,64 @@ class DocumentRepository:
         self.db.delete(existing)
         self.db.flush()
         return True
+
+    def request_deletion(self, document_id: UUID) -> Document | None:
+        """Mark a document for asynchronous deletion."""
+        document = self.get_by_id(document_id)
+
+        if document is None:
+            return None
+
+        if document.deletion_requested_at is None:
+            from sqlalchemy import func
+
+            document.deletion_requested_at = self.db.scalar(
+                select(func.now())
+            )
+
+            self.db.flush()
+
+        return document
+
+    def list_pending_deletions(self, limit: int = 50) -> list[Document]:
+        """Retrieve documents awaiting storage deletion."""
+        statement = (
+            select(Document)
+            .where(Document.deletion_requested_at.is_not(None))
+            .order_by(Document.deletion_requested_at.asc())
+            .limit(limit)
+        )
+
+        return list(self.db.scalars(statement).all())
+
+    def delete(self, document: Document) -> None:
+        """Delete a document record from the current transaction."""
+        self.db.delete(document)
+        self.db.flush()
+
+    def list_pending_deletion_ids(self, limit: int = 50) -> list[UUID]:
+        """Retrieve IDs of documents awaiting deletion."""
+        statement = (
+            select(Document.id)
+            .where(Document.deletion_requested_at.is_not(None))
+            .order_by(Document.deletion_requested_at.asc())
+            .limit(limit)
+        )
+
+        return list(self.db.scalars(statement).all())
+
+    def get_pending_deletion_for_update(
+        self,
+        document_id: UUID,
+    ) -> Document | None:
+        """Lock one pending document, skipping it if another worker holds its lock."""
+        statement = (
+            select(Document)
+            .where(
+                Document.id == document_id,
+                Document.deletion_requested_at.is_not(None),
+            )
+            .with_for_update(skip_locked=True)
+        )
+
+        return self.db.scalar(statement)

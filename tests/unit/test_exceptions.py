@@ -11,12 +11,12 @@ from app.core.logging import get_logger
 logger = get_logger(__name__)
 
 # Create an isolated application for testing
-test_app = FastAPI()
+exception_test_app = FastAPI()
 
-register_exception_handlers(test_app)
+register_exception_handlers(exception_test_app)
 
 
-@test_app.get("/test-error")
+@exception_test_app.get("/test-error")
 async def raise_application_error() -> None:
     raise ApplicationException(
         message="Test resource not found",
@@ -28,7 +28,7 @@ async def raise_application_error() -> None:
 @pytest.mark.anyio
 async def test_application_exception_handler() -> None:
     transport = ASGITransport(
-        app=test_app,
+        app=exception_test_app,
         raise_app_exceptions=False,
     )
 

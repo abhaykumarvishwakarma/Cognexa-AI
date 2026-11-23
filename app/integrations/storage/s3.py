@@ -1,0 +1,43 @@
+
+from typing import Any
+
+import boto3
+
+from app.core.config import get_settings
+
+
+class S3Storage:
+    """Handles document storage operations using AWS S3."""
+
+    def __init__(self, client: Any = None) -> None:
+        settings = get_settings()
+
+        if not settings.s3_bucket_name:
+            raise ValueError("S3_BUCKET_NAME is not configured.")
+
+        self.bucket_name = settings.s3_bucket_name
+
+        if bool(settings.aws_access_key_id) != bool(settings.aws_secret_access_key):
+            raise ValueError(
+                "Both AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be configured together."
+            )
+
+        if client is not None:
+            self.client = client
+        else:
+            self.client = boto3.client(
+                "s3",
+                region_name=settings.aws_region,
+                aws_access_key_id=settings.aws_access_key_id,
+                aws_secret_access_key=settings.aws_secret_access_key,
+            )
+
+    def delete_object(self, storage_key: str) -> None:
+        """Delete an object from S3."""
+        if not storage_key or not storage_key.strip():
+            raise ValueError("Storage key cannot be empty.")
+
+        self.client.delete_object(
+            Bucket=self.bucket_name,
+            Key=storage_key,
+        )

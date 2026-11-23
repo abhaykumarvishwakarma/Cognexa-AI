@@ -157,11 +157,11 @@ class DocumentService:
         document_id: UUID,
         current_user: User,
     ) -> None:
-        """Delete a document record after verifying manage access."""
+        """Request asynchronous deletion after verifying manage access."""
         document = self.authorization.require_manage(current_user, document_id)
 
         try:
-            self.db.delete(document)
+            self.repository.request_deletion(document.id)
             self.db.commit()
 
         except SQLAlchemyError:
