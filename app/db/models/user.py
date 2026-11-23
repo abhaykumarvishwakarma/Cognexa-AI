@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, TimestampMixin
 
 if TYPE_CHECKING:
+    from app.db.models.document import Document
     from app.db.models.user_role import UserRole
 
 
@@ -62,4 +63,9 @@ class User(Base, TimestampMixin):
         "UserRole",
         back_populates="user",
         cascade="all, delete-orphan",
+    )
+
+    uploaded_documents: Mapped[list[Document]] = relationship(
+        "Document",
+        back_populates="uploader",
     )
