@@ -1,4 +1,6 @@
-from uuid import UUID
+import hashlib
+import logging
+from uuid import UUID, uuid4
 
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -9,9 +11,12 @@ from app.db.models.document import (
 )
 from app.db.models.user import User
 from app.db.repositories.document_repository import DocumentRepository
+from app.integrations.storage.s3 import S3Storage
 from app.modules.document_management.authorization import (
     DocumentAuthorizationService,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class DocumentAlreadyExistsError(Exception):
@@ -21,10 +26,15 @@ class DocumentAlreadyExistsError(Exception):
 class DocumentService:
     """Business logic for document management."""
 
-    def __init__(self, db: Session) -> None:
+    def __init__(
+            self, 
+            db: Session,
+            storage: S3Storage | None = None,
+        ) -> None:
         self.db = db
         self.repository = DocumentRepository(db)
         self.authorization = DocumentAuthorizationService(self.repository)
+        self.storage = storage if storage is not None else S3Storage()
 
     def create_document(
         self,
@@ -78,6 +88,49 @@ class DocumentService:
             self.db.rollback()
             raise
 
+    def upload_document(
+        self,
+        *,
+        file_content: bytes,
+        original_filename: str,
+        content_type: str,
+        uploaded_by: User,
+        title: str | None = None,
+        description: str | None = None,
+    ) -> Document:
+        if not file_content:
+            raise ValueError("File content cannot be empty.")
+
+        checksum = hashlib.sha256(file_content).hexdigest()
+        storage_key = f"documents/{uuid4().hex}"
+
+        self.storage.upload_file(
+            file_content=file_content,
+            storage_key=storage_key,
+            content_type=content_type,
+        )
+
+        try:
+            return self.create_document(
+                original_filename=original_filename,
+                storage_key=storage_key,
+                content_type=content_type,
+                file_size=len(file_content),
+                checksum=checksum,
+                uploaded_by=uploaded_by,
+                title=title,
+                description=description,
+            )
+        except Exception:
+            try:
+                self.storage.delete_object(storage_key)
+            except Exception:
+                logger.exception(
+                    "Failed to clean up uploaded S3 object. storage_key=%s",
+                    storage_key,
+                )
+            raise
+        
     def get_document(
         self,
         document_id: UUID,

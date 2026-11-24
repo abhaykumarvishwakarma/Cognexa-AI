@@ -32,6 +32,28 @@ class S3Storage:
                 aws_secret_access_key=settings.aws_secret_access_key,
             )
 
+
+    def upload_file(
+        self,
+        file_content: bytes,
+        storage_key: str,
+        content_type: str,
+    ) -> None:
+        if not file_content:
+            raise ValueError("File content cannot be empty.")
+
+        if not storage_key or not storage_key.strip():
+            raise ValueError("Storage key cannot be empty.")
+
+        self.client.put_object(
+            Bucket=self.bucket_name,
+            Key=storage_key,
+            Body=file_content,
+            ContentType=content_type,
+            ServerSideEncryption="AES256",
+        )
+
+
     def delete_object(self, storage_key: str) -> None:
         """Delete an object from S3."""
         if not storage_key or not storage_key.strip():
