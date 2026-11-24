@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.document import (
@@ -83,6 +83,38 @@ class DocumentRepository:
             .offset(offset)
         )
         return list(self.db.scalars(statement).all())
+
+    def count_accessible(self, user_id: UUID) -> int:
+        """Count documents uploaded by or explicitly shared with a user."""
+        statement = (
+            select(func.count(func.distinct(Document.id)))
+            .outerjoin(
+                DocumentPermission,
+                and_(
+                    DocumentPermission.document_id == Document.id,
+                    DocumentPermission.user_id == user_id,
+                ),
+            )
+            .where(
+                and_(
+                    Document.deletion_requested_at.is_(None),
+                    or_(
+                        Document.uploaded_by == user_id,
+                        DocumentPermission.user_id == user_id,
+                    ),
+                )
+            )
+        )
+
+        return self.db.scalar(statement) or 0
+
+    def count_all(self) -> int:
+        """Count all documents that are not pending deletion."""
+        statement = select(func.count(Document.id)).where(
+            Document.deletion_requested_at.is_(None)
+        )
+
+        return self.db.scalar(statement) or 0
 
     def grant_permission(
         self,

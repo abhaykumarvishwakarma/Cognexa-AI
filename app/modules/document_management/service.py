@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.db.models.document import (
     Document,
+    DocumentPermission,
     DocumentPermissionLevel,
 )
 from app.db.models.user import User
@@ -27,10 +28,10 @@ class DocumentService:
     """Business logic for document management."""
 
     def __init__(
-            self, 
-            db: Session,
-            storage: S3Storage | None = None,
-        ) -> None:
+        self,
+        db: Session,
+        storage: S3Storage | None = None,
+    ) -> None:
         self.db = db
         self.repository = DocumentRepository(db)
         self.authorization = DocumentAuthorizationService(self.repository)
@@ -145,36 +146,47 @@ class DocumentService:
         *,
         limit: int = 50,
         offset: int = 0,
-    ) -> list[Document]:
-        """List documents accessible to the current user."""
+    ) -> tuple[list[Document], int]:
+        """List accessible documents with the total count."""
         if self.authorization.is_admin(current_user):
-            return self.repository.list_all(limit=limit, offset=offset)
+            documents = self.repository.list_all(
+                limit=limit,
+                offset=offset,
+            )
+            total = self.repository.count_all()
+        else:
+            documents = self.repository.list_accessible(
+                user_id=current_user.id,
+                limit=limit,
+                offset=offset,
+            )
+            total = self.repository.count_accessible(
+                user_id=current_user.id,
+            )
 
-        return self.repository.list_accessible(
-            user_id=current_user.id,
-            limit=limit,
-            offset=offset,
-        )
+        return documents, total
 
-    def grant_access(
+    def grant_access( 
         self,
         *,
         document_id: UUID,
         target_user_id: UUID,
         permission: DocumentPermissionLevel,
         granted_by: User,
-    ) -> None:
-        """Grant or update access to a document."""
+    ) -> DocumentPermission:
+        """Grant or update a user's document permission."""
         document = self.authorization.require_manage(granted_by, document_id)
 
         try:
-            self.repository.grant_permission(
+            permission_record = self.repository.grant_permission(
                 document_id=document.id,
                 user_id=target_user_id,
                 permission=permission,
                 granted_by=granted_by.id,
             )
             self.db.commit()
+            self.db.refresh(permission_record)
+            return permission_record
 
         except SQLAlchemyError:
             self.db.rollback()
