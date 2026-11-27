@@ -16,10 +16,18 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
-    aws_region: str = "ap-south-1"
+    # aws_region: str = "ap-south-1"
+    aws_region: str = "eu-north-1"
     s3_bucket_name: str | None = None
     aws_access_key_id: str | None = None
     aws_secret_access_key: str | None = None
+
+    bedrock_api_key: str | None = None
+
+    bedrock_embedding_model_id: str = "amazon.titan-embed-text-v2:0"
+    bedrock_embedding_dimensions: int = 1024
+
+    bedrock_llm_model_id: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
