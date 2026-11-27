@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic.v1 import Field
+from pydantic.v1 import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     aws_access_key_id: str | None = None
     aws_secret_access_key: str | None = None
 
-    bedrock_api_key: str | None = None
+    bedrock_api_key: SecretStr | None = None
 
     bedrock_embedding_model_id: str = "amazon.titan-embed-text-v2:0"
     bedrock_embedding_dimensions: int = 1024
