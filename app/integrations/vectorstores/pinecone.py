@@ -289,3 +289,28 @@ class PineconeVectorStore:
             raise PineconeVectorStoreError(
                 f"Failed to delete vectors for document {document_id}."
             ) from exc
+
+    def delete_stale_chunks(
+        self,
+        document_id: str,
+        first_stale_chunk_index: int,
+    ) -> None:
+        """Delete chunks beyond the latest successfully indexed chunk range."""
+        if first_stale_chunk_index < 0:
+            raise ValueError("Chunk index cannot be negative.")
+
+        try:
+            index = self._get_index()
+
+            index.documents.delete(
+                namespace=self._namespace,
+                filter={
+                    "document_id": {"$eq": str(document_id)},
+                    "chunk_index": {"$gte": first_stale_chunk_index},
+                },
+            )
+
+        except Exception as exc:
+            raise PineconeVectorStoreError(
+                f"Failed to delete stale chunks for document {document_id}."
+            ) from exc

@@ -20,11 +20,7 @@ def extract_docx_text(file_content: bytes) -> str:
 
     for table in document.tables:
         for row in table.rows:
-            cells = [
-                cell.text.strip()
-                for cell in row.cells
-                if cell.text.strip()
-            ]
+            cells = [cell.text.strip() for cell in row.cells if cell.text.strip()]
 
             if cells:
                 extracted_parts.append(" | ".join(cells))

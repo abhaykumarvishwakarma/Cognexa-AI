@@ -12,9 +12,7 @@ TOKENIZER_NAME = "cl100k_base"
 
 PDF_CONTENT_TYPE = "application/pdf"
 
-PAGE_MARKER_PATTERN = re.compile(
-    r"(?m)^\[Page (\d+)\]\s*$"
-)
+PAGE_MARKER_PATTERN = re.compile(r"(?m)^\[Page (\d+)\]\s*$")
 
 encoding = tiktoken.get_encoding(TOKENIZER_NAME)
 
@@ -43,11 +41,7 @@ def _split_into_pages(
 
     for index, match in enumerate(matches):
         start = match.end()
-        end = (
-            matches[index + 1].start()
-            if index + 1 < len(matches)
-            else len(text)
-        )
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
 
         page_text = text[start:end].strip()
 
@@ -62,11 +56,7 @@ def _chunk_page(
     page_number: int | None,
 ) -> list[tuple[str, int]]:
     """Create overlapping, paragraph-aware chunks for one page."""
-    paragraphs = [
-        paragraph.strip()
-        for paragraph in text.split("\n\n")
-        if paragraph.strip()
-    ]
+    paragraphs = [paragraph.strip() for paragraph in text.split("\n\n") if paragraph.strip()]
 
     chunks: list[tuple[str, int]] = []
     current_tokens: list[int] = []
@@ -89,7 +79,7 @@ def _chunk_page(
             step = CHUNK_SIZE - CHUNK_OVERLAP
 
             for start in range(0, len(paragraph_tokens), step):
-                window = paragraph_tokens[start:start + CHUNK_SIZE]
+                window = paragraph_tokens[start : start + CHUNK_SIZE]
                 emit(window)
 
                 if start + CHUNK_SIZE >= len(paragraph_tokens):
@@ -97,11 +87,7 @@ def _chunk_page(
 
             continue
 
-        candidate = (
-            current_tokens
-            + (separator_tokens if current_tokens else [])
-            + paragraph_tokens
-        )
+        candidate = current_tokens + (separator_tokens if current_tokens else []) + paragraph_tokens
 
         if len(candidate) <= CHUNK_SIZE:
             current_tokens = candidate
@@ -120,9 +106,7 @@ def _chunk_page(
         overlap_tokens = overlap_tokens[-available_overlap:] if available_overlap else []
 
         current_tokens = (
-            overlap_tokens
-            + (separator_tokens if overlap_tokens else [])
-            + paragraph_tokens
+            overlap_tokens + (separator_tokens if overlap_tokens else []) + paragraph_tokens
         )
 
     if current_tokens:
@@ -141,15 +125,9 @@ def chunk_document_text(
         raise ValueError("Document text cannot be empty.")
 
     if content_type not in CONTENT_TYPE_EXTRACTORS:
-        raise ValueError(
-            f"Unsupported document content type: {content_type}"
-        )
+        raise ValueError(f"Unsupported document content type: {content_type}")
 
-    pages = (
-        _split_into_pages(text)
-        if content_type == PDF_CONTENT_TYPE
-        else [(None, text)]
-    )
+    pages = _split_into_pages(text) if content_type == PDF_CONTENT_TYPE else [(None, text)]
 
     document_chunks: list[DocumentChunk] = []
 
@@ -171,4 +149,3 @@ def chunk_document_text(
         raise ValueError("No chunks could be generated from the document.")
 
     return document_chunks
-

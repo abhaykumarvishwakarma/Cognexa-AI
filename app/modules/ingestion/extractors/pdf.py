@@ -19,9 +19,7 @@ def extract_pdf_text(file_content: bytes) -> str:
         page_text = page.extract_text()
 
         if page_text and page_text.strip():
-            extracted_pages.append(
-                f"[Page {page_number}]\n{page_text.strip()}"
-            )
+            extracted_pages.append(f"[Page {page_number}]\n{page_text.strip()}")
 
     extracted_text = "\n\n".join(extracted_pages)
 

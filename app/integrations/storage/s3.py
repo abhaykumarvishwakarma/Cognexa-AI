@@ -1,5 +1,4 @@
-
-from typing import Any
+from typing import Any, cast
 
 import boto3
 
@@ -32,7 +31,6 @@ class S3Storage:
                 aws_secret_access_key=settings.aws_secret_access_key,
             )
 
-
     def upload_file(
         self,
         file_content: bytes,
@@ -53,7 +51,6 @@ class S3Storage:
             ServerSideEncryption="AES256",
         )
 
-
     def delete_object(self, storage_key: str) -> None:
         """Delete an object from S3."""
         if not storage_key or not storage_key.strip():
@@ -63,3 +60,24 @@ class S3Storage:
             Bucket=self.bucket_name,
             Key=storage_key,
         )
+
+    def download_file(self, storage_key: str) -> bytes:
+        """Download a document from S3."""
+        if not storage_key or not storage_key.strip():
+            raise ValueError("Storage key cannot be empty.")
+
+        try:
+            response = self.client.get_object(
+                Bucket=self.bucket_name,
+                Key=storage_key,
+            )
+
+            file_content = cast(bytes, response["Body"].read())
+
+            if not file_content:
+                raise ValueError("Downloaded document is empty.")
+
+            return file_content
+
+        except Exception:
+            raise

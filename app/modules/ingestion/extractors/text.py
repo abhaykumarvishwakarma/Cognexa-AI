@@ -6,9 +6,7 @@ def extract_txt_text(file_content: bytes) -> str:
     try:
         extracted_text = file_content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
-        raise ValueError(
-            "TXT document must use UTF-8 encoding."
-        ) from exc
+        raise ValueError("TXT document must use UTF-8 encoding.") from exc
 
     extracted_text = extracted_text.strip()
 

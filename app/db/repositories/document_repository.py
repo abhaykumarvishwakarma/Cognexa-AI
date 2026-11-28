@@ -7,6 +7,7 @@ from app.db.models.document import (
     Document,
     DocumentPermission,
     DocumentPermissionLevel,
+    DocumentStatus,
 )
 
 
@@ -110,9 +111,7 @@ class DocumentRepository:
 
     def count_all(self) -> int:
         """Count all documents that are not pending deletion."""
-        statement = select(func.count(Document.id)).where(
-            Document.deletion_requested_at.is_(None)
-        )
+        statement = select(func.count(Document.id)).where(Document.deletion_requested_at.is_(None))
 
         return self.db.scalar(statement) or 0
 
@@ -168,9 +167,7 @@ class DocumentRepository:
         if document.deletion_requested_at is None:
             from sqlalchemy import func
 
-            document.deletion_requested_at = self.db.scalar(
-                select(func.now())
-            )
+            document.deletion_requested_at = self.db.scalar(select(func.now()))
 
             self.db.flush()
 
@@ -218,3 +215,46 @@ class DocumentRepository:
         )
 
         return self.db.scalar(statement)
+
+    def claim_for_processing(self, document_id: UUID) -> Document | None:
+        """Atomically claim an eligible document for processing."""
+        statement = (
+            select(Document)
+            .where(
+                Document.id == document_id,
+                Document.deletion_requested_at.is_(None),
+            )
+            .with_for_update(skip_locked=True)
+        )
+
+        document = self.db.scalar(statement)
+
+        if document is None:
+            return None
+
+        if document.status not in {
+            DocumentStatus.UPLOADED,
+            DocumentStatus.FAILED,
+        }:
+            return None
+
+        document.status = DocumentStatus.PROCESSING
+        self.db.flush()
+
+        return document
+
+    def update_status(
+        self,
+        document_id: UUID,
+        status: DocumentStatus,
+    ) -> bool:
+        """Update a document's processing status."""
+        document = self.get_by_id(document_id)
+
+        if document is None:
+            return False
+
+        document.status = status
+        self.db.flush()
+
+        return True
