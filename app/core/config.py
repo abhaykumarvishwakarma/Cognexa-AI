@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic.v1 import Field, SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,11 +23,15 @@ class Settings(BaseSettings):
     aws_secret_access_key: str | None = None
 
     bedrock_api_key: SecretStr | None = None
-
     bedrock_embedding_model_id: str = "amazon.titan-embed-text-v2:0"
     bedrock_embedding_dimensions: int = 1024
-
     bedrock_llm_model_id: str | None = None
+
+    pinecone_api_key: SecretStr | None = None
+    pinecone_index_name: str = "cognexa-documents"
+    pinecone_cloud: str = "aws"
+    pinecone_region: str = "us-east-1"
+    pinecone_namespace: str = "cognexa"
 
     model_config = SettingsConfigDict(
         env_file=".env",

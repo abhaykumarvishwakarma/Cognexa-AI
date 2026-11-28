@@ -74,10 +74,15 @@ class BedrockEmbeddingService:
 
         except ClientError as exc:
             error_code = exc.response.get("Error", {}).get(
-                "Code", "UnknownError"
+                "Code", "Unknown"
             )
+            request_id = exc.response.get(
+                "ResponseMetadata", {}
+            ).get("RequestId", "Unavailable")
+
             raise EmbeddingError(
-                f"Bedrock embedding request failed: {error_code}"
+                f"Bedrock embedding request failed: {error_code}. "
+                f"AWS Request ID: {request_id}"
             ) from exc
 
         except (BotoCoreError, json.JSONDecodeError, KeyError, TypeError) as exc:
