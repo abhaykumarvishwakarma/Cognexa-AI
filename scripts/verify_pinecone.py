@@ -2,7 +2,7 @@ from time import sleep
 from uuid import uuid4
 
 from app.core.config import settings
-from app.integrations.embeddings.bedrock import BedrockEmbeddingService
+from app.integrations.embeddings.factory import create_embedding_provider
 from app.integrations.vectorstores.pinecone import PineconeVectorStore
 from app.modules.ingestion.embedding import EmbeddedChunk
 
@@ -10,26 +10,30 @@ from app.modules.ingestion.embedding import EmbeddedChunk
 def main() -> None:
     print("Initializing Cognexa AI Pinecone integration...")
 
+    embedding_service = create_embedding_provider()
     vector_store = PineconeVectorStore()
 
-    # 1. Create the index or connect to the existing index.
     vector_store.ensure_index()
+
     print(f"Index ready: {settings.pinecone_index_name}")
-    print(f"Dimension: {settings.bedrock_embedding_dimensions}")
+    print(f"Provider: {settings.embedding_provider}")
+    print(f"Dimension: {embedding_service.dimensions}")
     print("Metric: cosine")
 
-    # 2. Generate a real embedding using Amazon Bedrock.
     sample_text = (
         "Cognexa AI is an enterprise document intelligence "
         "platform that provides secure document search."
     )
 
-    embedding_service = BedrockEmbeddingService()
-    embedding = embedding_service.embed_text(sample_text)
+    # Generate document embedding.
+    document_embedding = embedding_service.embed_texts([sample_text])[0]
 
-    print(f"\nBedrock embedding generated: {len(embedding)} dimensions")
+    # Generate an instruction-aware search query embedding.
+    query_embedding = embedding_service.embed_query("What is Cognexa AI and what does it do?")
 
-    # Use a unique document ID so this test cannot overwrite real data.
+    print(f"\nDocument embedding generated: {len(document_embedding)} dimensions")
+    print(f"Query embedding generated: {len(query_embedding)} dimensions")
+
     test_document_id = uuid4()
 
     chunk = EmbeddedChunk(
@@ -38,21 +42,21 @@ def main() -> None:
         page_number=1,
         content=sample_text,
         token_count=len(sample_text.split()),
-        embedding=embedding,
+        embedding=document_embedding,
     )
 
-    # 3. Upsert the embedded chunk.
+    # Upsert.
     upserted_count = vector_store.upsert_chunks([chunk])
     print(f"Chunks submitted for upsert: {upserted_count}")
 
-    # 4. Search for the chunk. Pinecone writes are asynchronous.
+    # Search.
     print("\nWaiting for the vector to become searchable...")
 
     results = []
 
-    for _attempt in range(15):
+    for _attempt in range(30):
         results = vector_store.search(
-            query_embedding=embedding,
+            query_embedding=query_embedding,
             allowed_document_ids=[str(test_document_id)],
             top_k=1,
         )
@@ -75,14 +79,15 @@ def main() -> None:
     print(f"Similarity score: {result.score:.4f}")
     print(f"Retrieved content: {result.content}")
 
-    # 5. Delete only this test document's vectors.
+    # Delete only this test document.
     deleted_count = vector_store.delete_document(str(test_document_id))
+
     print(f"\nDelete request accepted. Matched records: {deleted_count}")
 
-    # Deletion is also asynchronous; verify eventual removal.
-    for _attempt in range(15):
+    # Verify deletion.
+    for _attempt in range(30):
         remaining_results = vector_store.search(
-            query_embedding=embedding,
+            query_embedding=query_embedding,
             allowed_document_ids=[str(test_document_id)],
             top_k=1,
         )
@@ -93,9 +98,7 @@ def main() -> None:
 
         sleep(1)
     else:
-        raise RuntimeError(
-            "The test vector is still searchable after the deletion wait."
-        )
+        raise RuntimeError("The test vector is still searchable after deletion.")
 
     print("\nPinecone integration verification successful!")
 

@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -26,6 +27,12 @@ class Settings(BaseSettings):
     bedrock_embedding_model_id: str = "amazon.titan-embed-text-v2:0"
     bedrock_embedding_dimensions: int = 1024
     bedrock_llm_model_id: str | None = None
+
+    embedding_provider: Literal["ollama", "bedrock"] = "ollama"
+
+    ollama_base_url: str = "http://localhost:11434"
+    ollama_embedding_model: str = "qwen3-embedding:0.6b"
+    ollama_embedding_timeout_seconds: int = 120
 
     pinecone_api_key: SecretStr | None = None
     pinecone_index_name: str = "cognexa-documents"

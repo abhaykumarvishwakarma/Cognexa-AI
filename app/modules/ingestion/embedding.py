@@ -1,9 +1,9 @@
-
 from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
-from app.integrations.embeddings.bedrock import BedrockEmbeddingService
+from app.integrations.embeddings.base import EmbeddingProvider
+from app.integrations.embeddings.factory import create_embedding_provider
 from app.modules.ingestion.chunking import DocumentChunk
 
 
@@ -24,12 +24,10 @@ class ChunkEmbeddingService:
 
     def __init__(
         self,
-        embedding_service: BedrockEmbeddingService | None = None,
+        embedding_service: EmbeddingProvider | None = None,
     ) -> None:
         self.embedding_service = (
-            embedding_service
-            if embedding_service is not None
-            else BedrockEmbeddingService()
+            embedding_service if embedding_service is not None else create_embedding_provider()
         )
 
     def embed_chunks(
@@ -41,22 +39,26 @@ class ChunkEmbeddingService:
             return []
 
         texts = [chunk.content for chunk in chunks]
-
         embeddings = self.embedding_service.embed_texts(texts)
 
         if len(embeddings) != len(chunks):
-            raise ValueError(
-                "Embedding count does not match document chunk count."
+            raise ValueError("Embedding count does not match document chunk count.")
+
+        embedded_chunks: list[EmbeddedChunk] = []
+
+        for chunk, embedding in zip(chunks, embeddings, strict=True):
+            if len(embedding) != self.embedding_service.dimensions:
+                raise ValueError("Embedding dimension does not match provider configuration.")
+
+            embedded_chunks.append(
+                EmbeddedChunk(
+                    document_id=chunk.document_id,
+                    chunk_index=chunk.chunk_index,
+                    page_number=chunk.page_number,
+                    content=chunk.content,
+                    token_count=chunk.token_count,
+                    embedding=embedding,
+                )
             )
 
-        return [
-            EmbeddedChunk(
-                document_id=chunk.document_id,
-                chunk_index=chunk.chunk_index,
-                page_number=chunk.page_number,
-                content=chunk.content,
-                token_count=chunk.token_count,
-                embedding=embedding,
-            )
-            for chunk, embedding in zip(chunks, embeddings, strict=True)
-        ]
+        return embedded_chunks
