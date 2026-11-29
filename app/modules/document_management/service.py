@@ -12,9 +12,12 @@ from app.db.models.document import (
 )
 from app.db.models.user import User
 from app.db.repositories.document_repository import DocumentRepository
+from app.db.repositories.user_repository import UserRepository
 from app.integrations.storage.s3 import S3Storage
 from app.modules.document_management.authorization import (
+    DocumentAccessDeniedError,
     DocumentAuthorizationService,
+    DocumentNotFoundError,
 )
 
 logger = logging.getLogger(__name__)
@@ -131,7 +134,7 @@ class DocumentService:
                     storage_key,
                 )
             raise
-        
+
     def get_document(
         self,
         document_id: UUID,
@@ -166,7 +169,7 @@ class DocumentService:
 
         return documents, total
 
-    def grant_access( 
+    def grant_access(
         self,
         *,
         document_id: UUID,
@@ -175,17 +178,40 @@ class DocumentService:
         granted_by: User,
     ) -> DocumentPermission:
         """Grant or update a user's document permission."""
-        document = self.authorization.require_manage(granted_by, document_id)
+
+        document = self.authorization.require_manage(
+            granted_by,
+            document_id,
+        )
+
+        if target_user_id == granted_by.id:
+            raise ValueError("You cannot grant document permission to yourself.")
+
+        target_user = UserRepository(self.db).get_by_id(target_user_id)
+
+        if target_user is None or not target_user.is_active:
+            raise DocumentNotFoundError("Target user not found or inactive.")
+
+        target_roles = {user_role.role.name for user_role in target_user.roles}
+
+        is_target_document_manager = "document_manager" in target_roles
+
+        if permission == DocumentPermissionLevel.MANAGE and not is_target_document_manager:
+            raise DocumentAccessDeniedError(
+                "MANAGE permission can only be granted to document managers."
+            )
 
         try:
             permission_record = self.repository.grant_permission(
                 document_id=document.id,
-                user_id=target_user_id,
+                user_id=target_user.id,
                 permission=permission,
                 granted_by=granted_by.id,
             )
+
             self.db.commit()
             self.db.refresh(permission_record)
+
             return permission_record
 
         except SQLAlchemyError:

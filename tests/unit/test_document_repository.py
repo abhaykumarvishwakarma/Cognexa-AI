@@ -102,7 +102,11 @@ def test_list_accessible_executes_query_excluding_pending_deletions() -> None:
     assert isinstance(statement, Select)
 
     compiled_query = str(statement.compile())
+    where_clause = str(statement.whereclause.compile())
+
     assert "deletion_requested_at IS NULL" in compiled_query
+    assert "uploaded_by" not in where_clause
+    assert "document_permissions.user_id" in where_clause
 
 
 def test_list_all_executes_query_excluding_pending_deletions() -> None:
@@ -119,4 +123,5 @@ def test_list_all_executes_query_excluding_pending_deletions() -> None:
     assert isinstance(statement, Select)
 
     compiled_query = str(statement.compile())
+
     assert "deletion_requested_at IS NULL" in compiled_query

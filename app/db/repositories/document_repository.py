@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models.document import (
@@ -45,29 +45,22 @@ class DocumentRepository:
         limit: int = 50,
         offset: int = 0,
     ) -> list[Document]:
-        """List documents uploaded by or explicitly shared with a user."""
+        """List documents explicitly shared with a user."""
         statement = (
             select(Document)
-            .outerjoin(
+            .join(
                 DocumentPermission,
-                and_(
-                    DocumentPermission.document_id == Document.id,
-                    DocumentPermission.user_id == user_id,
-                ),
+                DocumentPermission.document_id == Document.id,
             )
             .where(
-                and_(
-                    Document.deletion_requested_at.is_(None),
-                    or_(
-                        Document.uploaded_by == user_id,
-                        DocumentPermission.user_id == user_id,
-                    ),
-                )
+                DocumentPermission.user_id == user_id,
+                Document.deletion_requested_at.is_(None),
             )
             .order_by(Document.created_at.desc())
             .limit(limit)
             .offset(offset)
         )
+
         return list(self.db.scalars(statement).all())
 
     def list_all(
@@ -86,24 +79,16 @@ class DocumentRepository:
         return list(self.db.scalars(statement).all())
 
     def count_accessible(self, user_id: UUID) -> int:
-        """Count documents uploaded by or explicitly shared with a user."""
+        """Count documents explicitly shared with a user."""
         statement = (
-            select(func.count(func.distinct(Document.id)))
-            .outerjoin(
+            select(func.count(Document.id))
+            .join(
                 DocumentPermission,
-                and_(
-                    DocumentPermission.document_id == Document.id,
-                    DocumentPermission.user_id == user_id,
-                ),
+                DocumentPermission.document_id == Document.id,
             )
             .where(
-                and_(
-                    Document.deletion_requested_at.is_(None),
-                    or_(
-                        Document.uploaded_by == user_id,
-                        DocumentPermission.user_id == user_id,
-                    ),
-                )
+                DocumentPermission.user_id == user_id,
+                Document.deletion_requested_at.is_(None),
             )
         )
 

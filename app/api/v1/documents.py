@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db.dependencies import get_db
 from app.db.models.user import User
-from app.modules.auth.dependencies import get_current_user
+from app.modules.auth.dependencies import get_current_user, require_roles
 from app.modules.document_management.authorization import (
     DocumentAccessDeniedError,
     DocumentNotFoundError,
@@ -28,10 +28,7 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 
 ALLOWED_FILE_TYPES = {
     ".pdf": "application/pdf",
-    ".docx": (
-        "application/vnd.openxmlformats-officedocument."
-        "wordprocessingml.document"
-    ),
+    ".docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
     ".txt": "text/plain",
 }
 
@@ -46,7 +43,7 @@ async def upload_document(
     title: str | None = Form(default=None, max_length=255),
     description: str | None = Form(default=None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(require_roles("admin", "document_manager")),
 ) -> DocumentResponse:
     """Upload a document to S3 and persist its metadata."""
 
@@ -131,14 +128,11 @@ def list_documents(
     )
 
     return DocumentListResponse(
-    items=[
-        DocumentResponse.model_validate(document)
-        for document in documents
-    ],
-    total=total,
-    limit=limit,
-    offset=offset,
-)
+        items=[DocumentResponse.model_validate(document) for document in documents],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{document_id}", response_model=DocumentResponse)
@@ -187,6 +181,11 @@ def grant_document_permission(
     except DocumentNotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
 
@@ -264,4 +263,3 @@ def request_document_deletion(
         ) from exc
 
     return {"message": "Document deletion requested."}
-

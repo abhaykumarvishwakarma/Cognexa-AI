@@ -32,9 +32,7 @@ class DocumentDeletionWorker:
 
         for document_id in document_ids:
             try:
-                document = self.repository.get_pending_deletion_for_update(
-                    document_id
-                )
+                document = self.repository.get_pending_deletion_for_update(document_id)
 
                 if document is None:
                     self.db.rollback()

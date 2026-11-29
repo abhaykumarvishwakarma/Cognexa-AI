@@ -47,7 +47,8 @@ def create_document(uploaded_by: UUID | None = None) -> Document:
 
 
 def create_service(
-    permission: DocumentPermission | None = None, document: Document | None = None
+    permission: DocumentPermission | None = None,
+    document: Document | None = None,
 ) -> tuple[DocumentAuthorizationService, MagicMock]:
     """Create the authorization service with a mocked repository."""
     repository = MagicMock(spec=DocumentRepository)
@@ -61,23 +62,31 @@ def create_service(
 def test_admin_can_read_and_manage_any_document() -> None:
     user = create_user(None, "admin")
     document = create_document()
+
     service, _ = create_service(document=document)
 
     assert service.can_read(user, document) is True
     assert service.can_manage(user, document) is True
 
 
-def test_uploader_can_read_and_manage_own_document() -> None:
-    user = create_user()
-    document = create_document(uploaded_by=user.id)
-    service, _ = create_service(document=document)
+def test_document_manager_with_manage_permission_can_read_and_manage() -> None:
+    user = create_user(None, "document_manager")
+    document = create_document()
+
+    permission = MagicMock(spec=DocumentPermission)
+    permission.permission = DocumentPermissionLevel.MANAGE
+
+    service, _ = create_service(
+        permission=permission,
+        document=document,
+    )
 
     assert service.can_read(user, document) is True
     assert service.can_manage(user, document) is True
 
 
 def test_read_permission_allows_read_but_not_manage() -> None:
-    user = create_user()
+    user = create_user(None, "employee")
     document = create_document()
 
     permission = MagicMock(spec=DocumentPermission)
@@ -95,7 +104,7 @@ def test_read_permission_allows_read_but_not_manage() -> None:
 
 
 def test_manage_permission_allows_read_and_manage() -> None:
-    user = create_user()
+    user = create_user(None, "document_manager")
     document = create_document()
 
     permission = MagicMock(spec=DocumentPermission)
@@ -111,17 +120,45 @@ def test_manage_permission_allows_read_and_manage() -> None:
 
 
 def test_user_without_permission_cannot_read_or_manage() -> None:
-    user = create_user()
+    user = create_user(None, "employee")
     document = create_document()
+
     service, _ = create_service(document=document)
 
     assert service.can_read(user, document) is False
     assert service.can_manage(user, document) is False
 
 
-def test_require_read_rejects_unauthorized_user() -> None:
-    user = create_user()
+def test_employee_cannot_manage_even_with_manage_permission() -> None:
+    employee = create_user(None, "employee")
     document = create_document()
+
+    permission = MagicMock(spec=DocumentPermission)
+    permission.permission = DocumentPermissionLevel.MANAGE
+
+    service, _ = create_service(
+        permission=permission,
+        document=document,
+    )
+
+    assert service.can_read(employee, document) is True
+    assert service.can_manage(employee, document) is False
+
+
+def test_document_manager_without_permission_cannot_access_document() -> None:
+    hr = create_user(None, "document_manager")
+    document = create_document()
+
+    service, _ = create_service(document=document)
+
+    assert service.can_read(hr, document) is False
+    assert service.can_manage(hr, document) is False
+
+
+def test_require_read_rejects_unauthorized_user() -> None:
+    user = create_user(None, "employee")
+    document = create_document()
+
     service, _ = create_service(document=document)
 
     with pytest.raises(DocumentAccessDeniedError):
@@ -129,7 +166,7 @@ def test_require_read_rejects_unauthorized_user() -> None:
 
 
 def test_require_manage_rejects_read_only_user() -> None:
-    user = create_user()
+    user = create_user(None, "document_manager")
     document = create_document()
 
     permission = MagicMock(spec=DocumentPermission)
@@ -145,7 +182,8 @@ def test_require_manage_rejects_read_only_user() -> None:
 
 
 def test_missing_document_raises_not_found_error() -> None:
-    user = create_user()
+    user = create_user(None, "employee")
+
     service, _ = create_service(document=None)
 
     with pytest.raises(DocumentNotFoundError):
@@ -153,8 +191,8 @@ def test_missing_document_raises_not_found_error() -> None:
 
 
 def test_user_cannot_read_document_pending_deletion() -> None:
-    user = create_user()
-    document = create_document(uploaded_by=user.id)
+    user = create_user(None, "employee")
+    document = create_document()
     document.deletion_requested_at = MagicMock()
 
     service, _ = create_service(document=document)

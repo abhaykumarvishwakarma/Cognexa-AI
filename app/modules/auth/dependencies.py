@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -34,3 +36,22 @@ def get_current_user(
         raise credentials_exception
 
     return user
+
+
+def require_roles(*allowed_roles: str) -> Callable:
+    """Allow access only to users having at least one permitted role."""
+
+    def role_checker(
+        current_user: User = Depends(get_current_user),
+    ) -> User:
+        user_roles = {user_role.role.name for user_role in current_user.roles}
+
+        if not user_roles.intersection(allowed_roles):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to perform this action.",
+            )
+
+        return current_user
+
+    return role_checker

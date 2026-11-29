@@ -140,14 +140,9 @@ def test_process_document_does_not_delete_stale_chunks_on_upsert_failure(
 ) -> None:
     components = pipeline_components
 
-    components["vector_store"].upsert_chunks.side_effect = (
-        RuntimeError("Pinecone upsert failed")
-    )
+    components["vector_store"].upsert_chunks.side_effect = RuntimeError("Pinecone upsert failed")
 
     with pytest.raises(RuntimeError, match="Pinecone upsert failed"):
-        components["pipeline"].process_document(
-            components["document"].id
-        )
+        components["pipeline"].process_document(components["document"].id)
 
     components["vector_store"].delete_stale_chunks.assert_not_called()
-

@@ -11,6 +11,7 @@ from app.db.models.document import (
 from app.db.models.user import User
 from app.modules.document_management.authorization import (
     DocumentAccessDeniedError,
+    DocumentNotFoundError,
 )
 from app.modules.document_management.service import (
     DocumentAlreadyExistsError,
@@ -21,6 +22,7 @@ from app.modules.document_management.service import (
 def create_user(*roles: str) -> User:
     user = MagicMock(spec=User)
     user.id = uuid4()
+    user.is_active = True
     user.roles = []
 
     for role_name in roles:
@@ -44,7 +46,7 @@ def create_document(uploaded_by: UUID | None = None) -> Document:
 
 
 def test_create_document_grants_uploader_manage_permission() -> None:
-    user = create_user()
+    user = create_user("document_manager")
 
     with patch("app.modules.document_management.service.DocumentRepository") as repository_class:
         repository = repository_class.return_value
@@ -69,21 +71,24 @@ def test_create_document_grants_uploader_manage_permission() -> None:
         )
 
         assert document.uploaded_by == user.id
+
         repository.grant_permission.assert_called_once_with(
             document_id=document.id,
             user_id=user.id,
             permission=DocumentPermissionLevel.MANAGE,
             granted_by=user.id,
         )
+
         db.commit.assert_called_once()
         db.refresh.assert_called_once_with(document)
 
 
 def test_duplicate_storage_key_rolls_back_transaction() -> None:
-    user = create_user()
+    user = create_user("document_manager")
 
     with patch("app.modules.document_management.service.DocumentRepository") as repository_class:
         repository = repository_class.return_value
+
         repository.create.side_effect = IntegrityError(
             "INSERT",
             {},
@@ -114,14 +119,25 @@ def test_list_documents_uses_all_documents_for_admin() -> None:
     with patch("app.modules.document_management.service.DocumentRepository") as repository_class:
         repository = repository_class.return_value
         repository.list_all.return_value = documents
+        repository.count_all.return_value = 1
 
         service = DocumentService(MagicMock())
 
-        with patch.object(service.authorization, "is_admin", return_value=True):
-            result = service.list_accessible_documents(admin)
+        with patch.object(
+            service.authorization,
+            "is_admin",
+            return_value=True,
+        ):
+            result, total = service.list_accessible_documents(admin)
 
         assert result == documents
-        repository.list_all.assert_called_once_with(limit=50, offset=0)
+        assert total == 1
+
+        repository.list_all.assert_called_once_with(
+            limit=50,
+            offset=0,
+        )
+        repository.count_all.assert_called_once()
         repository.list_accessible.assert_not_called()
 
 
@@ -132,27 +148,42 @@ def test_list_documents_filters_non_admin_access() -> None:
     with patch("app.modules.document_management.service.DocumentRepository") as repository_class:
         repository = repository_class.return_value
         repository.list_accessible.return_value = documents
+        repository.count_accessible.return_value = 1
 
         service = DocumentService(MagicMock())
 
-        with patch.object(service.authorization, "is_admin", return_value=False):
-            result = service.list_accessible_documents(employee)
+        with patch.object(
+            service.authorization,
+            "is_admin",
+            return_value=False,
+        ):
+            result, total = service.list_accessible_documents(employee)
 
         assert result == documents
+        assert total == 1
+
         repository.list_accessible.assert_called_once_with(
             user_id=employee.id,
             limit=50,
             offset=0,
         )
+        repository.count_accessible.assert_called_once_with(user_id=employee.id)
         repository.list_all.assert_not_called()
 
 
 def test_grant_access_commits_transaction() -> None:
-    manager = create_user()
+    manager = create_user("document_manager")
+    target_user = create_user("employee")
     document = create_document()
 
-    with patch("app.modules.document_management.service.DocumentRepository") as repository_class:
+    with (
+        patch("app.modules.document_management.service.DocumentRepository") as repository_class,
+        patch("app.modules.document_management.service.UserRepository") as user_repository_class,
+    ):
         repository = repository_class.return_value
+
+        user_repository_class.return_value.get_by_id.return_value = target_user
+
         db = MagicMock()
         service = DocumentService(db)
 
@@ -163,7 +194,7 @@ def test_grant_access_commits_transaction() -> None:
         ):
             service.grant_access(
                 document_id=document.id,
-                target_user_id=uuid4(),
+                target_user_id=target_user.id,
                 permission=DocumentPermissionLevel.READ,
                 granted_by=manager,
             )
@@ -173,7 +204,7 @@ def test_grant_access_commits_transaction() -> None:
 
 
 def test_grant_access_rejects_unauthorized_user() -> None:
-    employee = create_user()
+    employee = create_user("employee")
 
     with patch("app.modules.document_management.service.DocumentRepository"):
         db = MagicMock()
@@ -195,8 +226,132 @@ def test_grant_access_rejects_unauthorized_user() -> None:
         db.commit.assert_not_called()
 
 
+def test_grant_access_rejects_manage_permission_for_employee() -> None:
+    manager = create_user("document_manager")
+    employee = create_user("employee")
+    document = create_document()
+
+    with (
+        patch("app.modules.document_management.service.DocumentRepository") as repository_class,
+        patch("app.modules.document_management.service.UserRepository") as user_repository_class,
+    ):
+        repository = repository_class.return_value
+
+        user_repository_class.return_value.get_by_id.return_value = employee
+
+        db = MagicMock()
+        service = DocumentService(db)
+
+        with patch.object(
+            service.authorization,
+            "require_manage",
+            return_value=document,
+        ):
+            with pytest.raises(
+                DocumentAccessDeniedError,
+                match="MANAGE permission",
+            ):
+                service.grant_access(
+                    document_id=document.id,
+                    target_user_id=employee.id,
+                    permission=DocumentPermissionLevel.MANAGE,
+                    granted_by=manager,
+                )
+
+        repository.grant_permission.assert_not_called()
+        db.commit.assert_not_called()
+
+
+def test_document_manager_can_grant_manage_to_another_manager() -> None:
+    manager = create_user("document_manager")
+    target_manager = create_user("document_manager")
+    document = create_document()
+
+    with (
+        patch("app.modules.document_management.service.DocumentRepository") as repository_class,
+        patch("app.modules.document_management.service.UserRepository") as user_repository_class,
+    ):
+        repository = repository_class.return_value
+
+        user_repository_class.return_value.get_by_id.return_value = target_manager
+
+        db = MagicMock()
+        service = DocumentService(db)
+
+        with patch.object(
+            service.authorization,
+            "require_manage",
+            return_value=document,
+        ):
+            service.grant_access(
+                document_id=document.id,
+                target_user_id=target_manager.id,
+                permission=DocumentPermissionLevel.MANAGE,
+                granted_by=manager,
+            )
+
+        repository.grant_permission.assert_called_once()
+        db.commit.assert_called_once()
+
+
+def test_grant_access_rejects_self_permission() -> None:
+    manager = create_user("document_manager")
+    document = create_document()
+
+    with patch("app.modules.document_management.service.DocumentRepository") as repository_class:
+        repository = repository_class.return_value
+
+        db = MagicMock()
+        service = DocumentService(db)
+
+        with patch.object(
+            service.authorization,
+            "require_manage",
+            return_value=document,
+        ):
+            with pytest.raises(ValueError, match="yourself"):
+                service.grant_access(
+                    document_id=document.id,
+                    target_user_id=manager.id,
+                    permission=DocumentPermissionLevel.READ,
+                    granted_by=manager,
+                )
+
+        repository.grant_permission.assert_not_called()
+        db.commit.assert_not_called()
+
+
+def test_grant_access_rejects_missing_target_user() -> None:
+    manager = create_user("document_manager")
+    document = create_document()
+
+    with (
+        patch("app.modules.document_management.service.DocumentRepository"),
+        patch("app.modules.document_management.service.UserRepository") as user_repository_class,
+    ):
+        user_repository_class.return_value.get_by_id.return_value = None
+
+        db = MagicMock()
+        service = DocumentService(db)
+
+        with patch.object(
+            service.authorization,
+            "require_manage",
+            return_value=document,
+        ):
+            with pytest.raises(DocumentNotFoundError):
+                service.grant_access(
+                    document_id=document.id,
+                    target_user_id=uuid4(),
+                    permission=DocumentPermissionLevel.READ,
+                    granted_by=manager,
+                )
+
+        db.commit.assert_not_called()
+
+
 def test_uploader_access_cannot_be_revoked() -> None:
-    uploader = create_user()
+    uploader = create_user("document_manager")
     document = create_document(uploaded_by=uploader.id)
 
     with patch("app.modules.document_management.service.DocumentRepository"):
@@ -219,13 +374,12 @@ def test_uploader_access_cannot_be_revoked() -> None:
 
 
 def test_delete_document_requests_deletion() -> None:
-    user = create_user()
+    user = create_user("document_manager")
     document = create_document(uploaded_by=user.id)
 
-    with patch(
-        "app.modules.document_management.service.DocumentRepository"
-    ) as repository_class:
+    with patch("app.modules.document_management.service.DocumentRepository") as repository_class:
         repository = repository_class.return_value
+
         db = MagicMock()
         service = DocumentService(db)
 

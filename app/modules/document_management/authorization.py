@@ -40,10 +40,11 @@ class DocumentAuthorizationService:
         return document
 
     def can_read(self, user: User, document: Document) -> bool:
-        """Check whether a user can read a document."""
+        """Check whether a user has explicit read access to a document."""
         if document.deletion_requested_at is not None:
             return False
-        if self._is_admin(user) or document.uploaded_by == user.id:
+
+        if self._is_admin(user):
             return True
 
         permission = self.repository.get_permission(document.id, user.id)
@@ -54,11 +55,19 @@ class DocumentAuthorizationService:
         )
 
     def can_manage(self, user: User, document: Document) -> bool:
-        """Check whether a user can manage a document."""
+        """Check whether an admin or authorized document manager can manage a document."""
         if document.deletion_requested_at is not None:
             return False
-        if self._is_admin(user) or document.uploaded_by == user.id:
+
+        if self._is_admin(user):
             return True
+
+        is_document_manager = any(
+            user_role.role.name == "document_manager" for user_role in user.roles
+        )
+
+        if not is_document_manager:
+            return False
 
         permission = self.repository.get_permission(document.id, user.id)
 

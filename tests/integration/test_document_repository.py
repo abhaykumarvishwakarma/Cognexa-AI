@@ -4,7 +4,11 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import delete
 
-from app.db.models.document import Document
+from app.db.models.document import (
+    Document,
+    DocumentPermission,
+    DocumentPermissionLevel,
+)
 from app.db.models.user import User
 from app.db.repositories.document_repository import DocumentRepository
 from app.db.session import SessionLocal
@@ -19,7 +23,7 @@ def create_test_records(
     document_ids: list[UUID],
     pending_deletion: list[bool],
 ) -> None:
-    """Create temporary PostgreSQL users and documents for integration tests."""
+    """Create temporary PostgreSQL users, documents, and permissions."""
     with SessionLocal() as db:
         user = User(
             id=user_id,
@@ -38,9 +42,7 @@ def create_test_records(
                 file_size=1024,
                 checksum="a" * 64,
                 uploaded_by=user_id,
-                deletion_requested_at=(
-                    datetime.now(UTC) if is_pending else None
-                ),
+                deletion_requested_at=(datetime.now(UTC) if is_pending else None),
             )
             for index, (document_id, is_pending) in enumerate(
                 zip(document_ids, pending_deletion, strict=True)
@@ -48,6 +50,24 @@ def create_test_records(
         ]
 
         db.add_all(documents)
+        db.flush()
+
+        permissions = [
+            DocumentPermission(
+                document_id=document.id,
+                user_id=user_id,
+                permission=DocumentPermissionLevel.READ,
+                granted_by=user_id,
+            )
+            for document, is_pending in zip(
+                documents,
+                pending_deletion,
+                strict=True,
+            )
+            if not is_pending
+        ]
+
+        db.add_all(permissions)
         db.commit()
 
 
@@ -135,24 +155,18 @@ def test_skip_locked_prevents_two_workers_claiming_same_document() -> None:
             second_repository = DocumentRepository(second_db)
 
             # Worker 1 claims the document and holds its row lock.
-            first_claim = first_repository.get_pending_deletion_for_update(
-                document_id
-            )
+            first_claim = first_repository.get_pending_deletion_for_update(document_id)
             assert first_claim is not None
 
             # Worker 2 must skip the locked document.
-            second_claim = second_repository.get_pending_deletion_for_update(
-                document_id
-            )
+            second_claim = second_repository.get_pending_deletion_for_update(document_id)
             assert second_claim is None
 
             # Release worker 1's lock.
             first_db.rollback()
 
             # Worker 2 can now claim the document.
-            second_claim = second_repository.get_pending_deletion_for_update(
-                document_id
-            )
+            second_claim = second_repository.get_pending_deletion_for_update(document_id)
             assert second_claim is not None
             assert second_claim.id == document_id
 
