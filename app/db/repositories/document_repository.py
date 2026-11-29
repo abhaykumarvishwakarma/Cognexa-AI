@@ -94,6 +94,37 @@ class DocumentRepository:
 
         return self.db.scalar(statement) or 0
 
+    def list_accessible_indexed_ids(self, user_id: UUID) -> list[UUID]:
+        """Return indexed document IDs explicitly accessible to a user."""
+        statement = (
+            select(Document.id)
+            .join(
+                DocumentPermission,
+                DocumentPermission.document_id == Document.id,
+            )
+            .where(
+                DocumentPermission.user_id == user_id,
+                Document.status == DocumentStatus.INDEXED,
+                Document.deletion_requested_at.is_(None),
+            )
+            .order_by(Document.created_at.desc())
+        )
+
+        return list(self.db.scalars(statement).all())
+
+    def list_all_indexed_ids(self) -> list[UUID]:
+        """Return all indexed document IDs for organization-wide admin access."""
+        statement = (
+            select(Document.id)
+            .where(
+                Document.status == DocumentStatus.INDEXED,
+                Document.deletion_requested_at.is_(None),
+            )
+            .order_by(Document.created_at.desc())
+        )
+
+        return list(self.db.scalars(statement).all())
+
     def count_all(self) -> int:
         """Count all documents that are not pending deletion."""
         statement = select(func.count(Document.id)).where(Document.deletion_requested_at.is_(None))
