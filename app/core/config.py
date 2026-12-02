@@ -40,6 +40,12 @@ class Settings(BaseSettings):
     pinecone_region: str = "us-east-1"
     pinecone_namespace: str = "cognexa"
 
+    llm_provider: Literal["groq", "ollama", "bedrock"] = "ollama"
+
+    groq_api_key: SecretStr | None = None
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "openai/gpt-oss-120b"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
