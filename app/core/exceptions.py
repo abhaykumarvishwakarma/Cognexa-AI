@@ -56,6 +56,15 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def validation_exception_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        details = [
+            {
+                "type": error["type"],
+                "loc": error["loc"],
+                "msg": error["msg"],
+            }
+            for error in exc.errors()
+        ]
+
         return JSONResponse(
             status_code=422,
             content={
@@ -63,7 +72,7 @@ def register_exception_handlers(app: FastAPI) -> None:
                 "error": {
                     "code": "VALIDATION_ERROR",
                     "message": "Request validation failed",
-                    "details": exc.errors(),
+                    "details": details,
                 },
             },
         )

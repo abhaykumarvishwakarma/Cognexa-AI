@@ -1,15 +1,11 @@
 import re
 from collections.abc import Sequence
 
-import tiktoken
-
+from app.core.tokenizer import get_tokenizer
 from app.integrations.vectorstores.pinecone import VectorSearchResult
 from app.modules.generation.schemas import ContextBundle, ContextSource
 
 TOKENIZER_NAME = "cl100k_base"
-
-encoding = tiktoken.get_encoding(TOKENIZER_NAME)
-
 
 class ContextBuilder:
     """Build a token-limited, source-aware context from reranked chunks."""
@@ -58,6 +54,8 @@ class ContextBuilder:
         results: Sequence[VectorSearchResult],
     ) -> ContextBundle:
         """Build context while preserving reranked result order."""
+        encoding = get_tokenizer(TOKENIZER_NAME)
+
         context_blocks: list[str] = []
         sources: list[ContextSource] = []
         seen_chunks: set[tuple[str, str]] = set()

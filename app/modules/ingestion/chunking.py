@@ -2,8 +2,7 @@ import re
 from dataclasses import dataclass
 from uuid import UUID
 
-import tiktoken
-
+from app.core.tokenizer import get_tokenizer
 from app.modules.ingestion.extractors import CONTENT_TYPE_EXTRACTORS
 
 CHUNK_SIZE = 500
@@ -13,8 +12,6 @@ TOKENIZER_NAME = "cl100k_base"
 PDF_CONTENT_TYPE = "application/pdf"
 
 PAGE_MARKER_PATTERN = re.compile(r"(?m)^\[Page (\d+)\]\s*$")
-
-encoding = tiktoken.get_encoding(TOKENIZER_NAME)
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +53,13 @@ def _chunk_page(
     page_number: int | None,
 ) -> list[tuple[str, int]]:
     """Create overlapping, paragraph-aware chunks for one page."""
-    paragraphs = [paragraph.strip() for paragraph in text.split("\n\n") if paragraph.strip()]
+    encoding = get_tokenizer(TOKENIZER_NAME)
+
+    paragraphs = [
+        paragraph.strip()
+        for paragraph in text.split("\n\n")
+        if paragraph.strip()
+    ]
 
     chunks: list[tuple[str, int]] = []
     current_tokens: list[int] = []
