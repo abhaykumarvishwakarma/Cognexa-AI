@@ -21,6 +21,10 @@ class InvalidCredentialsError(Exception):
     """Raised when login credentials are invalid."""
 
 
+class InvalidCurrentPasswordError(Exception):
+    """Raised when the current password is incorrect."""
+
+
 def _is_email_unique_violation(error: IntegrityError) -> bool:
     """Check whether an integrity error is a duplicate email violation."""
 
@@ -107,3 +111,26 @@ class AuthService:
             raise
 
         return user
+
+    def change_password(
+        self,
+        user: User,
+        current_password: str,
+        new_password: str,
+    ) -> None:
+        """Change the authenticated user's password."""
+
+        if not verify_password(current_password, user.hashed_password):
+            raise InvalidCurrentPasswordError("Current password is incorrect.")
+
+        if verify_password(new_password, user.hashed_password):
+            raise ValueError("New password must be different from the current password.")
+
+        user.hashed_password = hash_password(new_password)
+
+        try:
+            self.db.commit()
+            self.db.refresh(user)
+        except Exception:
+            self.db.rollback()
+            raise

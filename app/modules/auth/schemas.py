@@ -35,3 +35,11 @@ class TokenResponse(BaseModel):
 
     access_token: str
     token_type: str = "bearer"
+
+
+class ChangePasswordRequest(BaseModel):
+    """Request to change the authenticated user's password."""
+
+    current_password: SecretStr
+    new_password: SecretStr = Field(min_length=12, max_length=128)
+    

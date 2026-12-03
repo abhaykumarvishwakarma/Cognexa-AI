@@ -6,6 +6,7 @@ from app.db.dependencies import get_db
 from app.db.models.user import User
 from app.modules.auth.dependencies import get_current_user
 from app.modules.auth.schemas import (
+    ChangePasswordRequest,
     TokenResponse,
     UserLoginRequest,
     UserRegisterRequest,
@@ -15,6 +16,7 @@ from app.modules.auth.service import (
     AuthService,
     EmailAlreadyRegisteredError,
     InvalidCredentialsError,
+    InvalidCurrentPasswordError,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -69,3 +71,31 @@ def get_authenticated_user(
     """Return the currently authenticated user."""
 
     return UserResponse.model_validate(current_user)
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    request: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Change the authenticated user's password."""
+
+    service = AuthService(db)
+
+    try:
+        service.change_password(
+            user=current_user,
+            current_password=request.current_password.get_secret_value(),
+            new_password=request.new_password.get_secret_value(),
+        )
+    except InvalidCurrentPasswordError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
