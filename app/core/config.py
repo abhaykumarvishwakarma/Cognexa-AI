@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     aws_access_key_id: str | None = None
     aws_secret_access_key: str | None = None
 
+    sqs_ingestion_queue_url: str | None = None
+    sqs_ingestion_dlq_url: str | None = None
+    sqs_visibility_timeout_seconds: int = 300
+    sqs_wait_time_seconds: int = 20
+    sqs_max_messages: int = 5
+
     bedrock_api_key: SecretStr | None = None
     bedrock_embedding_model_id: str = "amazon.titan-embed-text-v2:0"
     bedrock_embedding_dimensions: int = 1024
