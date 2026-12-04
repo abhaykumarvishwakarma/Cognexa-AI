@@ -4,6 +4,7 @@ import boto3
 
 from app.core.config import settings
 
+
 def main() -> None:
     client = boto3.client(
         "sqs",

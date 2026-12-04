@@ -102,6 +102,7 @@ def test_list_accessible_executes_query_excluding_pending_deletions() -> None:
     assert isinstance(statement, Select)
 
     compiled_query = str(statement.compile())
+    assert statement.whereclause is not None
     where_clause = str(statement.whereclause.compile())
 
     assert "deletion_requested_at IS NULL" in compiled_query

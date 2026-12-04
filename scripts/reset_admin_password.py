@@ -1,4 +1,3 @@
-from getpass import getpass
 
 from pwdlib import PasswordHash
 from sqlalchemy import select
