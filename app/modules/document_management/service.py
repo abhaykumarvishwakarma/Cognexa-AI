@@ -12,6 +12,7 @@ from app.db.models.document import (
 )
 from app.db.models.user import User
 from app.db.repositories.document_repository import DocumentRepository
+from app.db.repositories.outbox_repository import OutboxEventRepository
 from app.db.repositories.user_repository import UserRepository
 from app.integrations.storage.s3 import S3Storage
 from app.modules.document_management.authorization import (
@@ -37,6 +38,7 @@ class DocumentService:
     ) -> None:
         self.db = db
         self.repository = DocumentRepository(db)
+        self.outbox_repository = OutboxEventRepository(db)
         self.authorization = DocumentAuthorizationService(self.repository)
         self.storage = storage if storage is not None else S3Storage()
 
@@ -66,12 +68,21 @@ class DocumentService:
             )
 
             self.repository.create(document)
+            self.db.flush()
 
             self.repository.grant_permission(
                 document_id=document.id,
                 user_id=uploaded_by.id,
                 permission=DocumentPermissionLevel.MANAGE,
                 granted_by=uploaded_by.id,
+            )
+
+            self.outbox_repository.create(
+                event_type="document.ingestion_requested",
+                aggregate_id=document.id,
+                payload={
+                    "document_id": str(document.id),
+                },
             )
 
             self.db.commit()
