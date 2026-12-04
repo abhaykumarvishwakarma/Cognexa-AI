@@ -25,6 +25,7 @@ def pipeline_components() -> dict[str, Any]:
     document.content_type = "text/plain"
 
     repository.claim_for_processing.return_value = document
+    repository.get_for_indexing_update.return_value = document
     repository.update_status.return_value = True
 
     storage.download_file.return_value = b"Test document content"
@@ -77,6 +78,10 @@ def test_process_document_success(
     components["repository"].update_status.assert_called_once_with(
         components["document"].id,
         DocumentStatus.INDEXED,
+    )
+
+    components["repository"].get_for_indexing_update.assert_called_once_with(
+        components["document"].id
     )
 
     assert components["db"].commit.call_count == 2
@@ -146,3 +151,29 @@ def test_process_document_does_not_delete_stale_chunks_on_upsert_failure(
         components["pipeline"].process_document(components["document"].id)
 
     components["vector_store"].delete_stale_chunks.assert_not_called()
+
+
+def test_process_document_skips_indexing_when_document_is_not_available(
+    pipeline_components: dict[str, Any],
+) -> None:
+    components = pipeline_components
+
+    components["repository"].get_for_indexing_update.return_value = None
+
+    result = components["pipeline"].process_document(
+        components["document"].id
+    )
+
+    assert result is False
+
+    components["repository"].get_for_indexing_update.assert_called_once_with(
+        components["document"].id
+    )
+
+    components["vector_store"].upsert_chunks.assert_not_called()
+    components["vector_store"].delete_stale_chunks.assert_not_called()
+
+    components["repository"].update_status.assert_not_called()
+    components["db"].rollback.assert_called()
+
+

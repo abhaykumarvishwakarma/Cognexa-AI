@@ -64,6 +64,13 @@ class DocumentIngestionPipeline:
             if not embedded_chunks:
                 raise ValueError("Document embedding produced no vectors.")
 
+            # Acquire the document lock before modifying its Pinecone vectors.
+            locked_document = self.repository.get_for_indexing_update(document.id)
+
+            if locked_document is None:
+                self.db.rollback()
+                return False
+
             # Upsert first using deterministic vector IDs.
             upserted_count = self.vector_store.upsert_chunks(embedded_chunks)
 
@@ -72,18 +79,19 @@ class DocumentIngestionPipeline:
 
             # Remove obsolete chunks only after successful upsert.
             self.vector_store.delete_stale_chunks(
-                document_id=str(document.id),
+                document_id=str(locked_document.id),
                 first_stale_chunk_index=len(embedded_chunks),
             )
 
             updated = self.repository.update_status(
-                document.id,
+                locked_document.id,
                 DocumentStatus.INDEXED,
             )
 
             if not updated:
                 raise RuntimeError("Document record disappeared before indexing completed.")
 
+            # Release the document lock after committing the indexed status.
             self.db.commit()
             return True
 

@@ -1,6 +1,7 @@
+from datetime import timedelta
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db.models.document import (
@@ -232,13 +233,34 @@ class DocumentRepository:
 
         return self.db.scalar(statement)
 
-    def claim_for_processing(self, document_id: UUID) -> Document | None:
-        """Atomically claim an eligible document for processing."""
+    def claim_for_processing(
+        self,
+        document_id: UUID,
+        stale_after_minutes: int = 30,
+    ) -> Document | None:
+        """Atomically claim an eligible or abandoned document."""
+        if stale_after_minutes < 1:
+            raise ValueError("Stale processing timeout must be positive.")
+
+        stale_before = func.now() - timedelta(minutes=stale_after_minutes)
+
         statement = (
             select(Document)
             .where(
                 Document.id == document_id,
                 Document.deletion_requested_at.is_(None),
+                or_(
+                    Document.status.in_(
+                        [
+                            DocumentStatus.UPLOADED,
+                            DocumentStatus.FAILED,
+                        ]
+                    ),
+                    (
+                        Document.status == DocumentStatus.PROCESSING
+                    )
+                    & (Document.updated_at < stale_before),
+                ),
             )
             .with_for_update(skip_locked=True)
         )
@@ -248,16 +270,24 @@ class DocumentRepository:
         if document is None:
             return None
 
-        if document.status not in {
-            DocumentStatus.UPLOADED,
-            DocumentStatus.FAILED,
-        }:
-            return None
-
         document.status = DocumentStatus.PROCESSING
         self.db.flush()
 
         return document
+
+    def get_for_indexing_update(self, document_id: UUID) -> Document | None:
+        """Lock a processing document if deletion has not been requested."""
+        statement = (
+            select(Document)
+            .where(
+                Document.id == document_id,
+                Document.status == DocumentStatus.PROCESSING,
+                Document.deletion_requested_at.is_(None),
+            )
+            .with_for_update(skip_locked=True)
+        )
+
+        return self.db.scalar(statement)
 
     def update_status(
         self,
