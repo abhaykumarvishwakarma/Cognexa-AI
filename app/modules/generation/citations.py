@@ -7,6 +7,19 @@ from app.modules.generation.schemas import (
 )
 
 CITATION_PATTERN = re.compile(r"\[(S\d+)\]")
+_UNICODE_CITATION_PATTERN = re.compile(
+    r"【(?P<lenticular>S\d+)】|［(?P<square>S\d+)］"
+)
+
+
+def _normalize_citation_brackets(answer: str) -> str:
+    """Replace paired full-width citation brackets with ASCII brackets."""
+
+    def replace(match: re.Match[str]) -> str:
+        source_id = match.group("lenticular") or match.group("square")
+        return f"[{source_id}]"
+
+    return _UNICODE_CITATION_PATTERN.sub(replace, answer)
 
 
 class CitationValidator:
@@ -26,7 +39,9 @@ class CitationValidator:
             for source in context.sources
         }
 
-        cited_source_ids = CITATION_PATTERN.findall(answer)
+        cited_source_ids = CITATION_PATTERN.findall(
+            _normalize_citation_brackets(answer)
+        )
 
         valid_citations: list[CitationReference] = []
         invalid_citations: list[str] = []

@@ -142,6 +142,41 @@ def test_generation_endpoint_returns_422_without_evidence(
     assert body["error"]["message"] == "No authorized document evidence was found."
 
 
+def test_generation_endpoint_returns_422_for_uncited_refusal(
+    authenticated_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = MagicMock()
+    service.generate.return_value = CitationValidationResult(
+        answer="The available documents do not contain enough information.",
+        citations=[],
+        invalid_citations=[],
+        has_citations=False,
+        is_valid=False,
+    )
+
+    monkeypatch.setattr(
+        generation_api,
+        "GenerationService",
+        lambda db: service,
+    )
+
+    response = authenticated_client.post(
+        f"{settings.API_V1_PREFIX}/generation/query",
+        json={"question": "What is the capital of France?"},
+    )
+
+    assert response.status_code == 422
+    body = response.json()
+
+    assert body["success"] is False
+    assert body["error"]["code"] == "HTTP_ERROR"
+    assert body["error"]["message"] == (
+        "The available authorized documents do not contain sufficient evidence "
+        "to answer this question."
+    )
+
+
 def test_generation_endpoint_handles_llm_failure(
     authenticated_client: TestClient,
     monkeypatch: pytest.MonkeyPatch,

@@ -144,10 +144,21 @@ def get_document(
     """Retrieve a document after checking read permissions."""
     service = DocumentService(db)
 
-    document = service.get_document(
-        document_id=document_id,
-        current_user=current_user,
-    )
+    try:
+        document = service.get_document(
+            document_id=document_id,
+            current_user=current_user,
+        )
+    except DocumentAccessDeniedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+    except DocumentNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(exc),
+        ) from exc
 
     return DocumentResponse.model_validate(document)
 

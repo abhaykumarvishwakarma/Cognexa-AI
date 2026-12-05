@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.models.user import User
 from app.integrations.llm.base import LLMProvider
 from app.integrations.llm.factory import create_llm_provider
@@ -13,6 +14,12 @@ from app.modules.retrieval.service import RetrievalService
 
 class NoEvidenceFoundError(Exception):
     """Raised when no authorized evidence is available for generation."""
+
+
+NO_EVIDENCE_MESSAGE = (
+    "The available authorized documents do not contain sufficient evidence "
+    "to answer this question."
+)
 
 
 class GenerationService:
@@ -73,11 +80,18 @@ class GenerationService:
                 "No authorized document evidence was found for this question."
             )
 
-        # Step 2: Rerank retrieved chunks.
+        # Step 2: Rerank retrieved chunks and drop weak matches.
         reranked_chunks = self.reranker.rerank(
             query=normalized_question,
             results=retrieved_chunks,
+            min_score=settings.retrieval_min_relevance_score,
         )
+
+        if not reranked_chunks:
+            raise NoEvidenceFoundError(
+                "No sufficiently relevant evidence was found in the authorized "
+                "documents."
+            )
 
         # Step 3: Construct token-limited context.
         context = self.context_builder.build(reranked_chunks)
@@ -127,9 +141,14 @@ class GenerationService:
         )
 
         # Step 6: Validate citations against the supplied context.
-        return self.citation_validator.validate(
+        result = self.citation_validator.validate(
             answer=answer,
             context=context,
             require_citations=True,
         )
+
+        if not result.has_citations and not result.invalid_citations:
+            raise NoEvidenceFoundError(NO_EVIDENCE_MESSAGE)
+
+        return result
 

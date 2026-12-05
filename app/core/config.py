@@ -46,6 +46,8 @@ class Settings(BaseSettings):
     pinecone_region: str = "us-east-1"
     pinecone_namespace: str = "cognexa"
 
+    retrieval_min_relevance_score: float = Field(default=0.68, ge=0.0, le=1.0)
+
     llm_provider: Literal["groq", "ollama", "bedrock"] = "ollama"
 
     groq_api_key: SecretStr | None = None

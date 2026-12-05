@@ -9,7 +9,8 @@ class Reranker(Protocol):
         self,
         query: str,
         results: Sequence[VectorSearchResult],
+        min_score: float | None = None,
     ) -> list[VectorSearchResult]:
-        """Reorder retrieved chunks by relevance to the query."""
+        """Reorder retrieved chunks by relevance, optionally filtering by score."""
         ...
 

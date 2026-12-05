@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.models.user import User
 from app.integrations.llm.base import LLMProvider
 from app.integrations.reranker.base import Reranker
@@ -249,5 +250,45 @@ def test_generate_returns_invalid_citation_result_for_caller_to_handle() -> None
 
     assert result.is_valid is False
     assert result.invalid_citations == ["S99"]
+
+
+def test_generate_passes_min_relevance_score_to_reranker() -> None:
+    service, _, reranker, _, _, _, user, chunk, _, _ = build_service()
+
+    service.generate(user=user, question="What is the leave policy?")
+
+    reranker.rerank.assert_called_once_with(
+        query="What is the leave policy?",
+        results=[chunk],
+        min_score=settings.retrieval_min_relevance_score,
+    )
+
+
+def test_generate_stops_when_no_chunks_meet_relevance_threshold() -> None:
+    service, _, reranker, context_builder, llm, _, user, _, _, _ = build_service()
+    reranker.rerank.return_value = []
+
+    with pytest.raises(NoEvidenceFoundError, match="No sufficiently relevant evidence"):
+        service.generate(user=user, question="What is the capital of France?")
+
+    context_builder.build.assert_not_called()
+    llm.generate.assert_not_called()
+
+
+def test_generate_treats_uncited_answer_as_no_evidence() -> None:
+    service, _, _, _, _, validator, user, _, _, _ = build_service()
+    validator.validate.return_value = CitationValidationResult(
+        answer="The available documents do not contain enough information.",
+        citations=[],
+        invalid_citations=[],
+        has_citations=False,
+        is_valid=False,
+    )
+
+    with pytest.raises(
+        NoEvidenceFoundError,
+        match="do not contain sufficient evidence",
+    ):
+        service.generate(user=user, question="What is the leave policy?")
 
 

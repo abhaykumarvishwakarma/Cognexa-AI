@@ -10,6 +10,7 @@ from app.modules.generation.schemas import (
     GenerationResponse,
 )
 from app.modules.generation.service import (
+    NO_EVIDENCE_MESSAGE,
     GenerationService,
     NoEvidenceFoundError,
 )
@@ -53,9 +54,15 @@ def generate_answer(
         ) from exc
 
     if not result.is_valid:
+        if result.invalid_citations:
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail="The generated answer contained invalid citations.",
+            )
+
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="The generated answer contained invalid citations.",
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=NO_EVIDENCE_MESSAGE,
         )
 
     return GenerationResponse(

@@ -25,6 +25,23 @@ class OutboxEventRepository:
         self.db.add(event)
         return event
 
+    def exists_for_aggregate(
+        self,
+        event_type: str,
+        aggregate_id: UUID,
+    ) -> bool:
+        """Return whether an event of this type already exists for an aggregate."""
+        statement = (
+            select(OutboxEvent.id)
+            .where(
+                OutboxEvent.event_type == event_type,
+                OutboxEvent.aggregate_id == aggregate_id,
+            )
+            .limit(1)
+        )
+
+        return self.db.scalar(statement) is not None
+
     def claim_pending(
         self,
         limit: int = 10,

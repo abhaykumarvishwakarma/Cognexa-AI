@@ -235,3 +235,5 @@ __pycache__/
 htmlcov/
 
 cognexa.md
+
+docs/agent/

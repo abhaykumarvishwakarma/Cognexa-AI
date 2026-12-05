@@ -126,3 +126,42 @@ def test_list_all_executes_query_excluding_pending_deletions() -> None:
     compiled_query = str(statement.compile())
 
     assert "deletion_requested_at IS NULL" in compiled_query
+
+
+def test_list_reconciliation_candidate_ids_filters_eligible_states() -> None:
+    db = MagicMock()
+    repository = DocumentRepository(db)
+
+    db.scalars.return_value.all.return_value = []
+
+    result = repository.list_reconciliation_candidate_ids(limit=10)
+
+    assert result == []
+
+    statement = db.scalars.call_args.args[0]
+    assert isinstance(statement, Select)
+
+    compiled_query = str(statement.compile())
+
+    assert "documents.deletion_requested_at IS NULL" in compiled_query
+    assert "documents.status IN" in compiled_query
+    assert "documents.updated_at <" in compiled_query
+
+
+def test_get_for_reconciliation_update_uses_skip_locked() -> None:
+    db = MagicMock()
+    repository = DocumentRepository(db)
+
+    db.scalar.return_value = None
+
+    result = repository.get_for_reconciliation_update(uuid4())
+
+    assert result is None
+
+    statement = db.scalar.call_args.args[0]
+    assert isinstance(statement, Select)
+
+    compiled_query = str(statement.compile())
+
+    assert "documents.deletion_requested_at IS NULL" in compiled_query
+    assert "FOR UPDATE" in compiled_query

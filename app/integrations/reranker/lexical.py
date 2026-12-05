@@ -49,9 +49,13 @@ class LexicalReranker:
         self,
         query: str,
         results: Sequence[VectorSearchResult],
+        min_score: float | None = None,
     ) -> list[VectorSearchResult]:
         if not query.strip():
             raise ValueError("Search query cannot be empty.")
+
+        if min_score is not None and not 0.0 <= min_score <= 1.0:
+            raise ValueError("min_score must be between 0 and 1.")
 
         if not results:
             return []
@@ -71,7 +75,11 @@ class LexicalReranker:
 
         scored_results.sort(key=lambda item: item[0], reverse=True)
 
-        return [result for _, result in scored_results]
+        return [
+            result
+            for score, result in scored_results
+            if min_score is None or score >= min_score
+        ]
 
 
     

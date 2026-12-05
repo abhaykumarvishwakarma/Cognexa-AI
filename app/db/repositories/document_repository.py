@@ -11,6 +11,8 @@ from app.db.models.document import (
     DocumentStatus,
 )
 
+DEFAULT_STALE_PROCESSING_MINUTES = 30
+
 
 class DocumentRepository:
     """Database operations for documents and document permissions."""
@@ -217,6 +219,77 @@ class DocumentRepository:
 
         return list(self.db.scalars(statement).all())
 
+    def list_reconciliation_candidate_ids(
+        self,
+        limit: int = 50,
+        stale_after_minutes: int = DEFAULT_STALE_PROCESSING_MINUTES,
+    ) -> list[UUID]:
+        """Return IDs of documents that may need an ingestion event."""
+        if not 1 <= limit <= 1000:
+            raise ValueError("Limit must be between 1 and 1000.")
+
+        if stale_after_minutes < 1:
+            raise ValueError("Stale processing timeout must be positive.")
+
+        stale_before = func.now() - timedelta(minutes=stale_after_minutes)
+
+        statement = (
+            select(Document.id)
+            .where(
+                Document.deletion_requested_at.is_(None),
+                or_(
+                    Document.status.in_(
+                        [
+                            DocumentStatus.UPLOADED,
+                            DocumentStatus.FAILED,
+                        ]
+                    ),
+                    (
+                        Document.status == DocumentStatus.PROCESSING
+                    )
+                    & (Document.updated_at < stale_before),
+                ),
+            )
+            .order_by(Document.updated_at.asc())
+            .limit(limit)
+        )
+
+        return list(self.db.scalars(statement).all())
+
+    def get_for_reconciliation_update(
+        self,
+        document_id: UUID,
+        stale_after_minutes: int = DEFAULT_STALE_PROCESSING_MINUTES,
+    ) -> Document | None:
+        """Lock one reconciliation candidate, skipping rows locked elsewhere."""
+        if stale_after_minutes < 1:
+            raise ValueError("Stale processing timeout must be positive.")
+
+        stale_before = func.now() - timedelta(minutes=stale_after_minutes)
+
+        statement = (
+            select(Document)
+            .where(
+                Document.id == document_id,
+                Document.deletion_requested_at.is_(None),
+                or_(
+                    Document.status.in_(
+                        [
+                            DocumentStatus.UPLOADED,
+                            DocumentStatus.FAILED,
+                        ]
+                    ),
+                    (
+                        Document.status == DocumentStatus.PROCESSING
+                    )
+                    & (Document.updated_at < stale_before),
+                ),
+            )
+            .with_for_update(skip_locked=True)
+        )
+
+        return self.db.scalar(statement)
+
     def get_pending_deletion_for_update(
         self,
         document_id: UUID,
@@ -236,7 +309,7 @@ class DocumentRepository:
     def claim_for_processing(
         self,
         document_id: UUID,
-        stale_after_minutes: int = 30,
+        stale_after_minutes: int = DEFAULT_STALE_PROCESSING_MINUTES,
     ) -> Document | None:
         """Atomically claim an eligible or abandoned document."""
         if stale_after_minutes < 1:
