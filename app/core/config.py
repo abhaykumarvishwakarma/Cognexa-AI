@@ -48,6 +48,16 @@ class Settings(BaseSettings):
 
     retrieval_min_relevance_score: float = Field(default=0.68, ge=0.0, le=1.0)
 
+    # Registration control
+    registration_enabled: bool = True
+
+    # Login rate limiting
+    login_rate_limit_attempts: int = 5
+    login_rate_limit_window_minutes: int = 15
+
+    # Trusted proxy configuration
+    trusted_proxies: list[str] | None = None
+
     llm_provider: Literal["groq", "ollama", "bedrock"] = "ollama"
 
     groq_api_key: SecretStr | None = None

@@ -3,10 +3,15 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.rate_limiter import LoginRateLimiter
 from app.core.security import hash_password, verify_password
 from app.db.models.user import User
 from app.db.repositories.user_repository import UserRepository
 from app.modules.auth.schemas import UserLoginRequest, UserRegisterRequest
+
+
+class RateLimitedError(Exception):
+    """Raised when login attempt count exceeds the configured rate limit."""
 
 
 class EmailAlreadyRegisteredError(Exception):
@@ -42,6 +47,7 @@ class AuthService:
     def __init__(self, db: Session) -> None:
         self.db = db
         self.user_repository = UserRepository(db)
+        self.rate_limiter = LoginRateLimiter()
 
     def register_user(self, request: UserRegisterRequest) -> User:
         """Register a user and assign the default employee role."""
@@ -86,10 +92,23 @@ class AuthService:
             self.db.rollback()
             raise
 
-    def login_user(self, request: UserLoginRequest) -> User:
-        """Authenticate a user and update their last login timestamp."""
+    def login_user(self, request: UserLoginRequest, client_ip: str | None = None) -> User:
+        """Authenticate a user and update their last login timestamp.
 
-        user = self.user_repository.get_by_email(str(request.email))
+        Rate limiting is applied when *client_ip* is provided.  On a successful
+        login the attempt counter for that key is reset; failed attempts are
+        counted toward the limit.
+        """
+
+        email = str(request.email)
+
+        # Rate limiting: check attempt count before attempting authentication.
+        # When *client_ip* is None (e.g. tests) the check is skipped.
+        if client_ip is not None:
+            if self.rate_limiter.is_rate_limited(client_ip, email):
+                raise RateLimitedError("Too many login attempts. Please try again later.")
+
+        user = self.user_repository.get_by_email(email)
 
         if (
             user is None
@@ -100,6 +119,10 @@ class AuthService:
             or not user.is_active
         ):
             raise InvalidCredentialsError("Invalid email or password.")
+
+        # Successful login – reset the rate‑limit counter for this key.
+        if client_ip is not None:
+            self.rate_limiter.reset_key(client_ip, email)
 
         user.last_login_at = datetime.now(UTC)
 

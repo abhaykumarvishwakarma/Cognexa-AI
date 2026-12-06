@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token
@@ -14,9 +14,9 @@ from app.modules.auth.schemas import (
 )
 from app.modules.auth.service import (
     AuthService,
-    EmailAlreadyRegisteredError,
     InvalidCredentialsError,
     InvalidCurrentPasswordError,
+    RateLimitedError,
 )
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -31,27 +31,33 @@ def register_user(
     request: UserRegisterRequest,
     db: Session = Depends(get_db),
 ) -> UserResponse:
-    service = AuthService(db)
-
-    try:
-        user = service.register_user(request)
-        return UserResponse.model_validate(user)
-    except EmailAlreadyRegisteredError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=str(exc),
-        ) from exc
+    """Public registration is disabled.  Contact an administrator to provision an account."""
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Public registration is disabled. "
+               "Contact an administrator to provision your account.",
+    )
 
 
 @router.post("/login", response_model=TokenResponse)
 def login_user(
     request: UserLoginRequest,
     db: Session = Depends(get_db),
+    fastapi_request: Request = Depends(),
 ) -> TokenResponse:
     service = AuthService(db)
 
+    # Safely obtain the client IP; fall back to "unknown" when behind
+    # a non‑trusted proxy or when the field is unavailable.
+    client_ip = (fastapi_request.client.host if fastapi_request.client else "unknown")
+
     try:
-        user = service.login_user(request)
+        user = service.login_user(request, client_ip=client_ip)
+    except RateLimitedError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many login attempts. Please try again later.",
+        ) from exc
     except InvalidCredentialsError as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
