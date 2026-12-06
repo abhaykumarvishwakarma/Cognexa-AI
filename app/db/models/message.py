@@ -7,8 +7,10 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
     func,
     text,
@@ -36,6 +38,11 @@ class Message(Base):
     conversation_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
         ForeignKey("conversations.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+
+    sequence_number: Mapped[int] = mapped_column(
+        Integer,
         nullable=False,
     )
 
@@ -76,6 +83,11 @@ class Message(Base):
             "ix_messages_conversation_created_at",
             "conversation_id",
             "created_at",
+        ),
+        UniqueConstraint(
+            "conversation_id",
+            "sequence_number",
+            name="uq_messages_conversation_sequence",
         ),
     )
 

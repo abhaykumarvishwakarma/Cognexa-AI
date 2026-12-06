@@ -64,4 +64,9 @@ class MessageListResponse(BaseModel):
     limit: int
     offset: int
 
-    
+
+class MessageExchangeResponse(BaseModel):
+    user_message: MessageResponse
+    assistant_message: MessageResponse
+
+

@@ -157,9 +157,14 @@ class ConversationService:
                     "Generated answer contains invalid citations."
                 )
 
+            next_sequence = self.repository.get_next_sequence_number(
+                conversation.id,
+            )
+
             # Prepare both messages before committing.
             user_message = Message(
                 conversation_id=conversation.id,
+                sequence_number=next_sequence,
                 role="user",
                 content=normalized_content,
                 citations=[],
@@ -167,6 +172,7 @@ class ConversationService:
 
             assistant_message = Message(
                 conversation_id=conversation.id,
+                sequence_number=next_sequence + 1,
                 role="assistant",
                 content=result.answer,
                 citations=[

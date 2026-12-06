@@ -61,6 +61,7 @@ def test_send_message_persists_user_and_assistant_messages() -> None:
         repository = repository_class.return_value
         repository.get_owned_by_id.return_value = conversation
         repository.list_recent_messages.return_value = []
+        repository.get_next_sequence_number.return_value = 1
 
         db = MagicMock()
         service = ConversationService(db)
@@ -87,6 +88,8 @@ def test_send_message_persists_user_and_assistant_messages() -> None:
     ]
 
     assert repository.add_message.call_count == 2
+    assert user_message.sequence_number == 1
+    assert assistant_message.sequence_number == 2       
     db.commit.assert_called_once()
     db.refresh.assert_any_call(user_message)
     db.refresh.assert_any_call(assistant_message)

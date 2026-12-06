@@ -73,7 +73,7 @@ class ConversationRepository:
         statement = (
             select(Message)
             .where(Message.conversation_id == conversation_id)
-            .order_by(Message.created_at.asc(), Message.id.asc())
+            .order_by(Message.sequence_number.asc())
             .offset(offset)
             .limit(limit)
         )
@@ -89,10 +89,7 @@ class ConversationRepository:
         statement = (
             select(Message)
             .where(Message.conversation_id == conversation_id)
-            .order_by(
-                Message.created_at.desc(),
-                Message.id.desc(),
-            )
+            .order_by(Message.sequence_number.desc())
             .limit(limit)
         )
 
@@ -111,4 +108,24 @@ class ConversationRepository:
         """Delete a conversation from the current transaction."""
         self.db.delete(conversation)
         self.db.flush()
+
+    def get_next_sequence_number(
+        self,
+        conversation_id: uuid.UUID,
+    ) -> int:
+        """Lock a conversation and return its next message sequence number."""
+
+        lock_statement = (
+            select(Conversation.id)
+            .where(Conversation.id == conversation_id)
+            .with_for_update()
+        )
+        self.db.execute(lock_statement)
+
+        statement = select(
+            func.coalesce(func.max(Message.sequence_number), 0) + 1
+        ).where(Message.conversation_id == conversation_id)
+
+        return self.db.scalar(statement) or 1
+
 
