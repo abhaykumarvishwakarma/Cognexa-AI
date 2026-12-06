@@ -79,6 +79,27 @@ class ConversationRepository:
         )
         return list(self.db.scalars(statement).all())
 
+    def list_recent_messages(
+        self,
+        conversation_id: uuid.UUID,
+        limit: int = 10,
+    ) -> list[Message]:
+        """Return the latest messages in chronological order."""
+
+        statement = (
+            select(Message)
+            .where(Message.conversation_id == conversation_id)
+            .order_by(
+                Message.created_at.desc(),
+                Message.id.desc(),
+            )
+            .limit(limit)
+        )
+
+        messages = list(self.db.scalars(statement).all())
+
+        return list(reversed(messages))
+
     def count_messages(self, conversation_id: uuid.UUID) -> int:
         """Count messages in a conversation."""
         statement = select(func.count(Message.id)).where(
