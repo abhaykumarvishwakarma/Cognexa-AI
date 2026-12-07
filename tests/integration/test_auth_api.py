@@ -21,7 +21,8 @@ def test_complete_authentication_flow() -> None:
             )
 
             assert register_response.status_code == 403
-            assert "Public registration is disabled" in register_response.json()["detail"]
+            data = register_response.json()
+            assert "Public registration is disabled" in data["error"]["message"]
 
             # 2. Login should still work for existing users (no user to login without registration)
             # Since registration is disabled, we skip the login step for a non-existent user.
@@ -56,7 +57,7 @@ def test_admin_can_provision_user() -> None:
     try:
         with TestClient(app) as client:
             response = client.post(
-                "/admin/users",
+                "/api/v1/admin/users",
                 json={
                     "email": email,
                     "full_name": "Admin Test User",
@@ -65,8 +66,8 @@ def test_admin_can_provision_user() -> None:
             )
             # The exact status code depends on whether an admin user exists in the DB.
             # The test ensures the endpoint is registered and validates input.
-            assert response.status_code in (200, 403), (
-                f"Expected 200 or 403, got {response.status_code}"
+            assert response.status_code in (401, 403), (
+                f"Expected 401 or 403 for unauthenticated request, got {response.status_code}"
             )
 
     finally:
@@ -92,7 +93,7 @@ def test_public_registration_rejected() -> None:
 
             assert response.status_code == 403
             data = response.json()
-            assert "Public registration is disabled" in data["detail"]
+            assert "Public registration is disabled" in data["error"]["message"]
 
     finally:
         pass

@@ -42,14 +42,17 @@ def register_user(
 @router.post("/login", response_model=TokenResponse)
 def login_user(
     request: UserLoginRequest,
+    fastapi_request: Request,
     db: Session = Depends(get_db),
-    fastapi_request: Request = Depends(),
 ) -> TokenResponse:
     service = AuthService(db)
 
-    # Safely obtain the client IP; fall back to "unknown" when behind
-    # a non‑trusted proxy or when the field is unavailable.
-    client_ip = (fastapi_request.client.host if fastapi_request.client else "unknown")
+    # Safely obtain the client IP.
+    client_ip = (
+        fastapi_request.client.host
+        if fastapi_request.client
+        else "unknown"
+    )
 
     try:
         user = service.login_user(request, client_ip=client_ip)
