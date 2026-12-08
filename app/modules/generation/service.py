@@ -10,6 +10,7 @@ from app.modules.generation.citations import CitationValidator
 from app.modules.generation.context_builder import ContextBuilder
 from app.modules.generation.schemas import CitationValidationResult
 from app.modules.retrieval.service import RetrievalService
+from app.modules.guardrails.input import InputGuardrail
 
 
 class NoEvidenceFoundError(Exception):
@@ -49,6 +50,7 @@ class GenerationService:
             if citation_validator is not None
             else CitationValidator()
         )
+        self.input_guardrail = InputGuardrail()
 
     def generate(
         self,
@@ -61,13 +63,14 @@ class GenerationService:
     ) -> CitationValidationResult:
         """Generate an evidence-grounded answer for an authorized user."""
 
-        normalized_question = question.strip()
+        validated_input = self.input_guardrail.validate(
+            question=question,
+            top_k=top_k,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
 
-        if not normalized_question:
-            raise ValueError("Question cannot be empty.")
-
-        if not 1 <= top_k <= 100:
-            raise ValueError("top_k must be between 1 and 100.")
+        normalized_question = validated_input.question
 
         # Step 1: Retrieve only documents the user can access.
         retrieved_chunks = self.retrieval_service.search(
