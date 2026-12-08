@@ -21,7 +21,10 @@ from app.modules.conversation.service import (
     ConversationNotFoundError,
     ConversationService,
 )
-from app.modules.generation.service import NoEvidenceFoundError
+from app.modules.generation.service import (
+    InvalidGeneratedOutputError,
+    NoEvidenceFoundError,
+)
 
 router = APIRouter(prefix="/conversations", tags=["Conversations"])
 
@@ -186,6 +189,11 @@ def send_message(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
+        ) from exc
+    except InvalidGeneratedOutputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The generated answer contained invalid or unverifiable output.",
         ) from exc
     except LLMProviderError as exc:
         raise HTTPException(

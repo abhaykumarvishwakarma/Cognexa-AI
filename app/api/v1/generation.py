@@ -12,6 +12,7 @@ from app.modules.generation.schemas import (
 from app.modules.generation.service import (
     NO_EVIDENCE_MESSAGE,
     GenerationService,
+    InvalidGeneratedOutputError,
     NoEvidenceFoundError,
 )
 
@@ -45,6 +46,12 @@ def generate_answer(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
+        ) from exc
+
+    except InvalidGeneratedOutputError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="The generated answer contained invalid or unverifiable output.",
         ) from exc
 
     except LLMProviderError as exc:

@@ -17,7 +17,10 @@ from app.modules.generation.schemas import (
     CitationReference,
     CitationValidationResult,
 )
-from app.modules.generation.service import NoEvidenceFoundError
+from app.modules.generation.service import (
+    InvalidGeneratedOutputError,
+    NoEvidenceFoundError,
+)
 
 
 @pytest.fixture
@@ -236,6 +239,34 @@ def test_generation_endpoint_rejects_invalid_citations(
     assert body["error"]["code"] == "HTTP_ERROR"
     assert body["error"]["message"] == (
         "The generated answer contained invalid citations."
+    )
+
+
+def test_generation_endpoint_returns_502_for_invalid_generated_output(
+    authenticated_client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = MagicMock()
+    service.generate.side_effect = InvalidGeneratedOutputError(
+        "The LLM generated invalid citations."
+    )
+
+    monkeypatch.setattr(
+        generation_api,
+        "GenerationService",
+        lambda db: service,
+    )
+
+    response = authenticated_client.post(
+        f"{settings.API_V1_PREFIX}/generation/query",
+        json={"question": "What is the leave policy?"},
+    )
+
+    assert response.status_code == 502
+
+    body = response.json()
+    assert body["error"]["message"] == (
+        "The generated answer contained invalid or unverifiable output."
     )
 
 

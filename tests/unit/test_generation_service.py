@@ -21,6 +21,7 @@ from app.modules.generation.schemas import (
 )
 from app.modules.generation.service import (
     GenerationService,
+    InvalidGeneratedOutputError,
     NoEvidenceFoundError,
 )
 from app.modules.retrieval.service import RetrievalService
@@ -250,7 +251,7 @@ def test_generate_validates_citations_against_context() -> None:
     )
     assert result == validation_result
 
-def test_generate_returns_invalid_citation_result_for_caller_to_handle() -> None:
+def test_generate_rejects_invalid_citations() -> None:
     service, _, _, _, _, validator, user, _, _, _ = build_service()
 
     invalid_result = CitationValidationResult(
@@ -262,10 +263,14 @@ def test_generate_returns_invalid_citation_result_for_caller_to_handle() -> None
     )
     validator.validate.return_value = invalid_result
 
-    result = service.generate(user=user, question="What is the leave policy?")
-
-    assert result.is_valid is False
-    assert result.invalid_citations == ["S99"]
+    with pytest.raises(
+        InvalidGeneratedOutputError,
+        match="citations that do not exist",
+    ):
+        service.generate(
+            user=user,
+            question="What is the leave policy?",
+        )
 
 
 def test_generate_passes_min_relevance_score_to_reranker() -> None:

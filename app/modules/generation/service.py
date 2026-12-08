@@ -11,10 +11,14 @@ from app.modules.generation.context_builder import ContextBuilder
 from app.modules.generation.schemas import CitationValidationResult
 from app.modules.retrieval.service import RetrievalService
 from app.modules.guardrails.input import InputGuardrail
+from app.modules.guardrails.output import OutputGuardrail
 
 
 class NoEvidenceFoundError(Exception):
     """Raised when no authorized evidence is available for generation."""
+
+class InvalidGeneratedOutputError(Exception):
+    """Raised when the LLM produces invalid or unverifiable output."""
 
 
 NO_EVIDENCE_MESSAGE = (
@@ -51,6 +55,9 @@ class GenerationService:
             else CitationValidator()
         )
         self.input_guardrail = InputGuardrail()
+        self.output_guardrail = OutputGuardrail(
+        citation_validator=self.citation_validator,
+    )
 
     def generate(
         self,
@@ -182,15 +189,24 @@ class GenerationService:
             temperature=temperature,
         )
 
-        # Step 6: Validate citations against the supplied context.
-        result = self.citation_validator.validate(
-            answer=answer,
-            context=context,
-            require_citations=True,
-        )
+        # Step 6: Validate generated output and citations.
+        try:
+            result = self.output_guardrail.validate(
+                answer=answer,
+                context=context,
+            )
+        except ValueError as exc:
+            raise InvalidGeneratedOutputError(
+                "The LLM generated an empty or invalid answer."
+            ) from exc
 
         if not result.has_citations and not result.invalid_citations:
             raise NoEvidenceFoundError(NO_EVIDENCE_MESSAGE)
+
+        if result.invalid_citations:
+            raise InvalidGeneratedOutputError(
+                "The LLM generated citations that do not exist in the retrieved context."
+            )
 
         return result
 

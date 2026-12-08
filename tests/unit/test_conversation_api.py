@@ -18,7 +18,10 @@ from app.integrations.llm.groq import LLMProviderError
 from app.main import app
 from app.modules.auth.dependencies import get_current_user
 from app.modules.conversation.service import ConversationNotFoundError
-from app.modules.generation.service import NoEvidenceFoundError
+from app.modules.generation.service import (
+    InvalidGeneratedOutputError,
+    NoEvidenceFoundError,
+)
 
 
 @pytest.fixture
@@ -288,6 +291,30 @@ def test_send_message_returns_502_when_llm_fails(
     )
 
     assert response.status_code == 502
+
+
+def test_send_message_returns_502_for_invalid_generated_output(
+    authenticated_client: TestClient,
+) -> None:
+    service = get_service()
+
+    service.return_value.send_message.side_effect = (
+        InvalidGeneratedOutputError(
+            "The LLM generated invalid citations."
+        )
+    )
+
+    response = authenticated_client.post(
+        f"{settings.API_V1_PREFIX}/conversations/{uuid4()}/messages",
+        json={"content": "What is the leave policy?"},
+    )
+
+    assert response.status_code == 502
+
+    body = response.json()
+    assert body["error"]["message"] == (
+        "The generated answer contained invalid or unverifiable output."
+    )
 
 
 def test_delete_conversation_returns_204(
