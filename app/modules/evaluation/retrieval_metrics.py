@@ -66,11 +66,15 @@ def evaluate_retrieval(
             break
 
     def dcg(chunk_ids: Sequence[str]) -> float:
-        return sum(
-            (2**relevance_grades.get(chunk_id, 0) - 1)
-            / math.log2(rank + 1)
-            for rank, chunk_id in enumerate(chunk_ids, start=1)
-        )
+        score = 0.0
+
+        for rank, chunk_id in enumerate(chunk_ids, start=1):
+            relevance = relevance_grades.get(chunk_id, 0)
+            gain = float((2**relevance) - 1)
+            discount = math.log2(rank + 1)
+            score += gain / discount
+
+        return score
 
     ideal_grades = sorted(
         relevance_grades.values(),
