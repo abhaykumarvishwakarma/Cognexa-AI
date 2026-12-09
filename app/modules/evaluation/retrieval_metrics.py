@@ -90,3 +90,37 @@ def evaluate_retrieval(
         reciprocal_rank_at_k=reciprocal_rank,
         ndcg_at_k=ndcg,
     )
+
+
+
+@dataclass(frozen=True, slots=True)
+class EvaluationSummary:
+    """Aggregate retrieval metrics across multiple evaluation queries."""
+
+    mean_recall_at_k: float
+    mean_precision_at_k: float
+    mean_reciprocal_rank_at_k: float
+    mean_ndcg_at_k: float
+    query_count: int
+
+
+def aggregate_retrieval_metrics(
+    results: Sequence[RetrievalMetrics],
+) -> EvaluationSummary:
+    """Calculate macro-average retrieval metrics across queries."""
+
+    if not results:
+        raise ValueError("At least one evaluation result is required.")
+
+    count = len(results)
+
+    return EvaluationSummary(
+        mean_recall_at_k=sum(item.recall_at_k for item in results) / count,
+        mean_precision_at_k=sum(item.precision_at_k for item in results) / count,
+        mean_reciprocal_rank_at_k=(
+            sum(item.reciprocal_rank_at_k for item in results) / count
+        ),
+        mean_ndcg_at_k=sum(item.ndcg_at_k for item in results) / count,
+        query_count=count,
+    )
+
