@@ -59,6 +59,34 @@ class GenerationService:
         citation_validator=self.citation_validator,
     )
 
+
+    @staticmethod
+    def _build_retrieval_query(
+        question: str,
+        history: list[tuple[str, str]] | None,
+    ) -> str:
+        """Include recent user questions to resolve conversational follow-ups."""
+
+        if not history:
+            return question
+
+        previous_questions = [
+            content.strip()
+            for role, content in history
+            if role == "user" and content.strip()
+        ][-3:]
+
+        if not previous_questions:
+            return question
+
+        return (
+            "Previous user questions:\n"
+            + "\n".join(previous_questions)
+            + "\nCurrent question:\n"
+            + question
+        )
+    
+
     def generate(
         self,
         user: User,
@@ -79,10 +107,15 @@ class GenerationService:
 
         normalized_question = validated_input.question
 
+        retrieval_query = self._build_retrieval_query(
+            question=normalized_question,
+            history=history,
+        )
+
         # Step 1: Retrieve only documents the user can access.
         retrieved_chunks = self.retrieval_service.search(
             user=user,
-            query=normalized_question,
+            query=retrieval_query,
             top_k=top_k,
         )
 
@@ -93,7 +126,7 @@ class GenerationService:
 
         # Step 2: Rerank retrieved chunks and drop weak matches.
         reranked_chunks = self.reranker.rerank(
-            query=normalized_question,
+            query=retrieval_query,
             results=retrieved_chunks,
             min_score=settings.retrieval_min_relevance_score,
         )
