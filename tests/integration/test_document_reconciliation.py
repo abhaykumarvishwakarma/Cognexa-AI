@@ -275,8 +275,8 @@ def test_reconciliation_is_idempotent(
     try:
         with SessionLocal() as db:
             worker = DocumentReconciliationWorker(db)
-            first_result = worker.reconcile_pending_documents(limit=100)
-            second_result = worker.reconcile_pending_documents(limit=100)
+            worker.reconcile_pending_documents(limit=100)
+            worker.reconcile_pending_documents(limit=100)
 
         assert count_events(document_id) == 1
 
@@ -336,7 +336,7 @@ def test_concurrent_reconciliation_attempts_do_not_create_duplicate_events(
 
         with SessionLocal() as third_db:
             third_worker = DocumentReconciliationWorker(third_db)
-            result = third_worker.reconcile_pending_documents(limit=100)
+            third_worker.reconcile_pending_documents(limit=100)
 
         assert count_events(document_id) == 1
 

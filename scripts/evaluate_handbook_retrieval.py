@@ -1,6 +1,7 @@
-
 import json
 import os
+from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
 
@@ -10,9 +11,11 @@ from app.modules.evaluation.runner import RetrievalEvaluationRunner
 from app.modules.evaluation.schemas import EvaluationDataset
 from app.modules.retrieval.service import RetrievalService
 
-
 DATASET_PATH = Path("data/evaluation/handbook_retrieval.json")
 TOP_K = 10
+RESULTS_PATH = Path(
+    "data/evaluation/results/handbook_retrieval_latest.json"
+)
 
 
 def main() -> None:
@@ -55,6 +58,23 @@ def main() -> None:
         print("\n" + "=" * 80)
         print("RETRIEVAL EVALUATION REPORT")
         print("=" * 80)
+        
+        RESULTS_PATH.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        report_data = {
+            "evaluated_at_utc": datetime.now(UTC).isoformat(),
+            **asdict(report),
+        }
+
+        RESULTS_PATH.write_text(
+            json.dumps(report_data, indent=2) + "\n",
+            encoding="utf-8",
+        )
+
+        print(f"\nJSON report saved to: {RESULTS_PATH}")
         print(f"Dataset: {report.dataset_name}")
         print(f"Total questions: {report.summary.query_count}")
         print(f"Top K: {report.k}")

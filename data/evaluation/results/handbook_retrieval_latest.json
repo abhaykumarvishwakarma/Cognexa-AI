@@ -1,0 +1,182 @@
+{
+  "evaluated_at_utc": "2026-12-14T14:19:09.340699+00:00",
+  "dataset_name": "Cognexa AI Employee Handbook Retrieval Benchmark",
+  "k": 10,
+  "query_results": [
+    {
+      "question": "How many remote-working days can an employee request?",
+      "retrieved_chunk_ids": [
+        "f12e61f3-8294-46f1-a7c7-61418b137078:4",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:12",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:5",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:6",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:7",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:3",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:1",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:11",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:8",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:10"
+      ],
+      "metrics": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.2,
+        "reciprocal_rank_at_k": 1.0,
+        "ndcg_at_k": 1.0
+      }
+    },
+    {
+      "question": "How many annual leave days do full-time employees receive?",
+      "retrieved_chunk_ids": [
+        "f12e61f3-8294-46f1-a7c7-61418b137078:12",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:4",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:5",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:6",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:7",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:3",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:1",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:11",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:2",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:10"
+      ],
+      "metrics": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.3,
+        "reciprocal_rank_at_k": 1.0,
+        "ndcg_at_k": 0.9674679834891693
+      }
+    },
+    {
+      "question": "When can HR request supporting documentation for sick leave?",
+      "retrieved_chunk_ids": [
+        "f12e61f3-8294-46f1-a7c7-61418b137078:6",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:5",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:12",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:4",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:3",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:7",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:11",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:1",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:2",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:10"
+      ],
+      "metrics": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.3,
+        "reciprocal_rank_at_k": 1.0,
+        "ndcg_at_k": 0.7075263984167216
+      }
+    },
+    {
+      "question": "When is a leave request considered approved?",
+      "retrieved_chunk_ids": [
+        "f12e61f3-8294-46f1-a7c7-61418b137078:6",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:5",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:12",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:4",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:3",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:7",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:11",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:10",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:8",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:1"
+      ],
+      "metrics": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.3,
+        "reciprocal_rank_at_k": 1.0,
+        "ndcg_at_k": 0.9172717633239094
+      }
+    },
+    {
+      "question": "What is the annual learning allowance?",
+      "retrieved_chunk_ids": [
+        "f12e61f3-8294-46f1-a7c7-61418b137078:7",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:12",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:1",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:10",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:4",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:2",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:5",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:6",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:0",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:3"
+      ],
+      "metrics": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.3,
+        "reciprocal_rank_at_k": 1.0,
+        "ndcg_at_k": 0.9941825709069458
+      }
+    },
+    {
+      "question": "What should an employee do after a suspected security incident?",
+      "retrieved_chunk_ids": [
+        "f12e61f3-8294-46f1-a7c7-61418b137078:11",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:9",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:8",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:3",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:12",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:2",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:10",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:7",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:5",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:1"
+      ],
+      "metrics": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.3,
+        "reciprocal_rank_at_k": 0.5,
+        "ndcg_at_k": 0.6398248337256213
+      }
+    },
+    {
+      "question": "What information must not be submitted to unapproved public AI services?",
+      "retrieved_chunk_ids": [
+        "f12e61f3-8294-46f1-a7c7-61418b137078:9",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:8",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:0",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:12",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:2",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:1",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:11",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:6",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:5",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:3"
+      ],
+      "metrics": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.4,
+        "reciprocal_rank_at_k": 1.0,
+        "ndcg_at_k": 0.8935250112857843
+      }
+    },
+    {
+      "question": "What must employees return before leaving the organization?",
+      "retrieved_chunk_ids": [
+        "f12e61f3-8294-46f1-a7c7-61418b137078:11",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:3",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:12",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:5",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:7",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:2",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:8",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:4",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:1",
+        "f12e61f3-8294-46f1-a7c7-61418b137078:10"
+      ],
+      "metrics": {
+        "recall_at_k": 1.0,
+        "precision_at_k": 0.1,
+        "reciprocal_rank_at_k": 1.0,
+        "ndcg_at_k": 1.0
+      }
+    }
+  ],
+  "summary": {
+    "mean_recall_at_k": 1.0,
+    "mean_precision_at_k": 0.275,
+    "mean_reciprocal_rank_at_k": 0.9375,
+    "mean_ndcg_at_k": 0.8899748201435189,
+    "query_count": 8
+  }
+}

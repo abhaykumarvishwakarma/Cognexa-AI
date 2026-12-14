@@ -9,9 +9,9 @@ from app.integrations.reranker.lexical import LexicalReranker
 from app.modules.generation.citations import CitationValidator
 from app.modules.generation.context_builder import ContextBuilder
 from app.modules.generation.schemas import CitationValidationResult
-from app.modules.retrieval.service import RetrievalService
 from app.modules.guardrails.input import InputGuardrail
 from app.modules.guardrails.output import OutputGuardrail
+from app.modules.retrieval.service import RetrievalService
 
 
 class NoEvidenceFoundError(Exception):
