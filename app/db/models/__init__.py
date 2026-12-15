@@ -6,6 +6,7 @@ from app.db.models.document import (
     DocumentPermissionLevel,
     DocumentStatus,
 )
+from app.db.models.feedback import MessageFeedback
 from app.db.models.message import Message
 from app.db.models.outbox_event import OutboxEvent, OutboxEventStatus
 from app.db.models.role import Role
@@ -25,4 +26,5 @@ __all__ = [
     "OutboxEventStatus",
     "Conversation",
     "Message",
+    "MessageFeedback",
 ]
